@@ -1,22 +1,28 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BookOpenCheck,
+  Building2,
+  Calendar,
   Camera,
   Check,
-  FileText,
   GraduationCap,
+  Landmark,
   Pencil,
-  Quote,
   RotateCcw,
+  Users,
   X,
 } from 'lucide-react';
 import { CuratorProfileData, DEFAULT_CURATOR_PROFILE } from '../data/portfolioData';
+import { CONCLUSION_CONTENT } from '../data/sectionContentData';
+import { AppLang, SECTION_COPY_KK } from '../lib/i18n';
 import { CuratorPortrait } from './CuratorPortrait';
 
 interface GeneralInfoEditorProps {
   profile: CuratorProfileData;
   customPhotoBlob: Blob | null;
   isEditMode: boolean;
+  lang?: AppLang;
   onSaveProfile: (next: CuratorProfileData) => Promise<void>;
   onSavePhoto: (blob: Blob | null) => Promise<void>;
 }
@@ -25,6 +31,7 @@ export function GeneralInfoEditor({
   profile,
   customPhotoBlob,
   isEditMode,
+  lang = 'ru',
   onSaveProfile,
   onSavePhoto,
 }: GeneralInfoEditorProps) {
@@ -111,15 +118,42 @@ export function GeneralInfoEditor({
     setEditing(false);
   };
 
+  const sectionTitle =
+    lang === 'kk' && SECTION_COPY_KK[1]
+      ? SECTION_COPY_KK[1].title
+      : 'Общие сведения о педагоге';
+
+  const roleTitle =
+    lang === 'kk' ? 'Арнайы пәндер оқытушысы' : 'Преподаватель специальных дисциплин';
+
+  const creedText =
+    lang === 'kk'
+      ? 'Мен үшін куратор болу — әрбір студентке тәлімгер, дос және сенімді тірек болу.'
+      : CONCLUSION_CONTENT.creed;
+
   return (
     <section
       aria-labelledby="general-info-heading"
-      className="pb-10 mb-10 border-b border-[#00D9FF]/16"
+      className="pb-10 mb-8 w-full"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        {/* Left Column: Expressive Portrait in Digital Education Premium Frame */}
-        <div className="lg:col-span-5 flex flex-col items-center">
-          <div className="w-full max-w-[290px] sm:max-w-[330px] lg:max-w-[356px] py-3">
+      {/* Section Header with Light-Golden Typography & Blue-Purple Gradient Glow Line */}
+      <div className="mb-6 sm:mb-8 text-center">
+        <h2
+          id="general-info-heading"
+          className="font-display font-bold text-[36px] sm:text-[40px] text-[#FDE68A] tracking-tight leading-tight drop-shadow-[0_2px_16px_rgba(233,189,104,0.35)]"
+        >
+          {sectionTitle}
+        </h2>
+        <div
+          aria-hidden="true"
+          className="mt-3 h-[2.5px] w-48 sm:w-64 mx-auto rounded-full bg-gradient-to-r from-[#00D9FF] via-[#8957F5] to-transparent shadow-[0_0_14px_rgba(0,217,255,0.45)]"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* Left Column (~30%): Curator Portrait */}
+        <div className="lg:col-span-4 flex flex-col items-center pt-2 sm:pt-4">
+          <div className="w-full max-w-[280px] sm:max-w-[310px] lg:max-w-[330px]">
             <CuratorPortrait
               variant="editorial"
               size="lg"
@@ -131,7 +165,7 @@ export function GeneralInfoEditor({
           </div>
 
           {isEditMode && (
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 no-print">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 no-print">
               <input
                 ref={photoInputRef}
                 type="file"
@@ -161,10 +195,20 @@ export function GeneralInfoEditor({
           )}
         </div>
 
-        {/* Right Column: Digital Professional Profile */}
-        <div className="lg:col-span-7">
+        {/* Right Column (~70%): Professional Profile & Table */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Name & Title Block directly above the table */}
+          <div className="px-1 sm:px-2">
+            <h3 className="font-display font-bold text-[28px] sm:text-[32px] text-[#FFFFFF] tracking-tight leading-tight">
+              {profile.fullName}
+            </h3>
+            <p className="mt-2 font-display font-semibold text-[18px] sm:text-[20px] text-[#FDE68A] tracking-wide leading-snug drop-shadow-[0_2px_10px_rgba(233,189,104,0.3)]">
+              {roleTitle}
+            </p>
+          </div>
+
           {isEditMode && !editing && (
-            <div className="flex justify-end mb-4 no-print">
+            <div className="flex justify-end no-print">
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -179,9 +223,7 @@ export function GeneralInfoEditor({
           {editing ? (
             <div className="space-y-4 p-5 sm:p-6 rounded-2xl glass-card border border-[#00D9FF]/35">
               <div className="flex items-center justify-between">
-                <h2 id="general-info-heading" className="text-sm font-bold text-[#F4F7FF]">
-                  Редактирование сведений
-                </h2>
+                <h4 className="text-sm font-bold text-[#F4F7FF]">Редактирование сведений</h4>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
@@ -306,127 +348,95 @@ export function GeneralInfoEditor({
               </div>
             </div>
           ) : (
-            <div className="space-y-6 relative">
-              <div className="relative overflow-hidden p-5 sm:p-6 rounded-2xl glass-card">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#E9BD68]/80 via-[#00D9FF]/50 to-transparent"
-                />
-                {/* Subtle holographic </> laptop accent matching Ref 3 */}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 140 96"
-                  fill="none"
-                  className="pointer-events-none hidden sm:block absolute top-2 right-3 w-32 h-22 opacity-25"
-                >
-                  <rect
-                    x="22"
-                    y="12"
-                    width="96"
-                    height="58"
-                    rx="7"
-                    stroke="#00D9FF"
-                    strokeWidth="1.3"
-                    fill="rgba(7,29,59,0.55)"
-                  />
-                  <path d="M10 76 H130" stroke="#E9BD68" strokeWidth="1.4" strokeLinecap="round" />
-                  <path
-                    d="M56 35 L46 41 L56 47 M84 35 L94 41 L84 47 M74 31 L66 51"
-                    stroke="#00D9FF"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-
-                <div className="relative flex items-center gap-2 text-xs font-semibold text-[#00D9FF] mb-1.5">
-                  <FileText className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
-                  <span>ФИО куратора</span>
-                </div>
-                <h2
-                  id="general-info-heading"
-                  className="relative font-display text-2xl sm:text-3xl font-bold text-[#F4F7FF]"
-                >
-                  {profile.fullName}
-                </h2>
-                <div
-                  aria-hidden="true"
-                  className="mt-3 mb-2.5 h-[2px] w-44 sm:w-64 rounded-full bg-gradient-to-r from-[#E9BD68] via-[#00D9FF] to-transparent"
-                />
-                <p className="relative text-sm text-[#B8C9E2]">
-                  Куратор группы{' '}
-                  <span className="font-mono-num font-semibold text-[#00D9FF]">
-                    {profile.groupName}
-                  </span>
-                </p>
-              </div>
-
-              <div className="relative overflow-hidden p-5 sm:p-6 rounded-2xl glass-card">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#00D9FF]/65 via-[#8957F5]/35 to-transparent"
-                />
-                <h3 className="flex items-center gap-2 text-xs font-semibold text-[#00D9FF] mb-2">
-                  <GraduationCap className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
-                  <span>Образование</span>
-                </h3>
-                <p className="text-base text-[#F4F7FF]/95 leading-relaxed">{profile.education}</p>
-              </div>
-
-              <div>
-                <h3 className="flex items-center gap-2 text-xs font-semibold text-[#00D9FF] mb-3">
-                  <Award className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
-                  <span>Стаж работы</span>
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="relative overflow-hidden p-5 rounded-2xl glass-card border border-[#00D9FF]/24">
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#00D9FF]/80 to-transparent"
-                    />
-                    <div className="text-xs text-[#B8C9E2]">Педагогический стаж</div>
-                    <div className="font-mono-num text-2xl sm:text-3xl font-bold text-[#00D9FF] mt-1">
-                      {profile.teachingExperience}
-                    </div>
+            <div className="relative overflow-hidden rounded-[22px] glass-card border border-[#00D9FF]/30 shadow-[0_20px_50px_-14px_rgba(2,6,20,0.82),0_0_30px_-10px_rgba(0,217,255,0.25)]">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#00D9FF] via-[#8957F5] to-[#E9BD68]"
+              />
+              <dl className="divide-y divide-[#00D9FF]/15">
+                {[
+                  {
+                    icon: Calendar,
+                    label: lang === 'kk' ? 'Туған күні:' : 'Дата рождения:',
+                    value: '16 ноября 1981 года',
+                    accent: false,
+                  },
+                  {
+                    icon: Building2,
+                    label: lang === 'kk' ? 'Жұмыс орны:' : 'Место работы:',
+                    value: 'Жамбылский политехнический высший колледж',
+                    accent: false,
+                  },
+                  {
+                    icon: GraduationCap,
+                    label: lang === 'kk' ? 'Білімі:' : 'Образование:',
+                    value: 'высшее',
+                    accent: false,
+                  },
+                  {
+                    icon: Landmark,
+                    label: lang === 'kk' ? 'Оқу орны:' : 'Учебное заведение:',
+                    value: 'Университет «Аулие-Ата»',
+                    accent: false,
+                  },
+                  {
+                    icon: BookOpenCheck,
+                    label: lang === 'kk' ? 'Диплом бойынша мамандығы:' : 'Специальность по диплому:',
+                    value: '«Информационные системы (в экономике)»',
+                    accent: false,
+                  },
+                  {
+                    icon: Award,
+                    label: lang === 'kk' ? 'Жалпы педагогикалық өтілі:' : 'Общий педагогический стаж:',
+                    value: profile.teachingExperience.trim().replace(/\.$/, ''),
+                    accent: true,
+                  },
+                  {
+                    icon: Users,
+                    label: lang === 'kk' ? 'Жетекшілік ететін тобы:' : 'Курируемая группа:',
+                    value: profile.groupName.replace(/\.$/, ''),
+                    accent: true,
+                  },
+                ].map(({ icon: RowIcon, label, value, accent }) => (
+                  <div
+                    key={label}
+                    className="px-5 py-3 sm:py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4 items-baseline hover:bg-[#00D9FF]/[0.04] transition-colors"
+                  >
+                    <dt className="sm:col-span-5 flex items-center gap-3 text-sm sm:text-[17px] font-medium text-[#9EC0E6]">
+                      <RowIcon className="w-4.5 h-4.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </dt>
+                    <dd
+                      className={
+                        accent
+                          ? 'sm:col-span-7 text-base sm:text-[19px] font-semibold text-[#FFE3A1] pl-7 sm:pl-0 leading-relaxed'
+                          : 'sm:col-span-7 text-base sm:text-[19px] font-normal sm:font-medium text-[#F4F7FF] pl-7 sm:pl-0 leading-relaxed'
+                      }
+                    >
+                      {value}
+                    </dd>
                   </div>
-                  <div className="relative overflow-hidden p-5 rounded-2xl glass-card-gold">
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#E9BD68]/85 to-transparent"
-                    />
-                    <div className="text-xs text-[#FFE3A1]/85">Стаж кураторской деятельности</div>
-                    <div className="font-mono-num text-2xl sm:text-3xl font-bold text-[#E9BD68] mt-1">
-                      {profile.curatorialExperience}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 rounded-2xl glass-card-gold relative overflow-hidden">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-[#E9BD68]/90 via-[#00D9FF]/45 to-transparent"
-                />
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#E9BD68] mb-3">
-                  <Quote className="w-4 h-4" aria-hidden="true" />
-                  <span>Мои профессиональные ценности</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-base font-semibold text-[#F4F7FF]">
-                  {profile.values.map((val, idx) => (
-                    <span key={`${val}-${idx}`} className="inline-flex items-center gap-3.5">
-                      <span>{val}</span>
-                      {idx < profile.values.length - 1 && (
-                        <span
-                          className="w-1.5 h-1.5 rotate-45 bg-[#E9BD68] inline-block"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
+                ))}
+              </dl>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Pedagogical Creed: Full width below photo & table */}
+      <div className="mt-6 sm:mt-8 w-full">
+        <div className="relative p-5 sm:p-7 rounded-[22px] glass-card border border-[#E9BD68]/38 shadow-[0_22px_55px_-14px_rgba(2,6,20,0.85),0_0_36px_-10px_rgba(233,189,104,0.3)] overflow-hidden text-center">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#E9BD68] to-transparent"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#00D9FF] to-transparent"
+          />
+          <blockquote className="font-display italic text-base sm:text-lg lg:text-[21px] font-medium text-[#FDE68A] leading-[1.45] tracking-wide drop-shadow-[0_2px_12px_rgba(233,189,104,0.28)] max-w-4xl mx-auto">
+            «{creedText}»
+          </blockquote>
         </div>
       </div>
     </section>

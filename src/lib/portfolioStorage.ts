@@ -20,6 +20,8 @@ export interface UploadedDocumentRecord {
   blob: Blob;
   createdAt: number;
   order: number;
+  previewUrl?: string;
+  isBuiltIn?: boolean;
 }
 
 export interface SectionNoteRecord {
@@ -248,6 +250,7 @@ export async function deleteNoteRecord(id: string): Promise<void> {
 export async function getSavedProfile(): Promise<{
   profile: CuratorProfileData;
   customPhotoBlob: Blob | null;
+  curatorVideoBlob: Blob | null;
 }> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -255,15 +258,18 @@ export async function getSavedProfile(): Promise<{
     const store = tx.objectStore(STORE_META);
     const reqProfile = store.get('profile');
     const reqPhoto = store.get('customPhoto');
+    const reqVideo = store.get('curatorVideo');
 
     tx.oncomplete = () => {
       const profRec = reqProfile.result as StoredMetaRecord | undefined;
       const photoRec = reqPhoto.result as StoredMetaRecord | undefined;
+      const videoRec = reqVideo.result as StoredMetaRecord | undefined;
       resolve({
         profile: profRec?.value
           ? { ...DEFAULT_CURATOR_PROFILE, ...(profRec.value as Partial<CuratorProfileData>) }
           : DEFAULT_CURATOR_PROFILE,
         customPhotoBlob: (photoRec?.value as Blob) || null,
+        curatorVideoBlob: (videoRec?.value as Blob) || null,
       });
     };
     tx.onerror = () => reject(tx.error);
@@ -289,6 +295,21 @@ export async function saveCustomPhoto(blob: Blob | null): Promise<void> {
       store.put({ key: 'customPhoto', value: blob });
     } else {
       store.delete('customPhoto');
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function saveCuratorVideo(blob: Blob | null): Promise<void> {
+  const db = await openDB();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_META, 'readwrite');
+    const store = tx.objectStore(STORE_META);
+    if (blob) {
+      store.put({ key: 'curatorVideo', value: blob });
+    } else {
+      store.delete('curatorVideo');
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -554,6 +575,15 @@ export function isTextType(fileType: string, fileName: string): boolean {
 
 export function isVideoType(fileType: string, fileName: string): boolean {
   return fileType.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(fileName);
+}
+
+export function isPowerPointType(fileType: string, fileName: string): boolean {
+  const ft = (fileType || '').toLowerCase();
+  return (
+    ft.includes('presentation') ||
+    ft.includes('powerpoint') ||
+    /\.(pptx|ppt)$/i.test(fileName)
+  );
 }
 
 export function getFileExtensionLabel(fileName: string): string {

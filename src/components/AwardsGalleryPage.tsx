@@ -82,29 +82,31 @@ export function AwardsGalleryPage({
       previewUrl: item.src,
       isBuiltIn: true,
     }));
-    const uploaded: GalleryItem[] = documents.map((d) => {
-      const meta = getDisplayDocumentMeta(d, lang);
-      return {
-        ...d,
-        title: meta.displayTitle,
-        description: meta.folderLabel
-          ? meta.displayDescription
-            ? `${meta.folderLabel} · ${meta.displayDescription}`
-            : meta.folderLabel
-          : meta.displayDescription || meta.roleLabel,
-        dateLabel: meta.displayDate,
-        isBuiltIn: false,
-      };
-    });
+    const uploaded: GalleryItem[] = documents
+      .filter((d) => d.sectionId >= 1 && d.sectionId <= PORTFOLIO_SECTIONS.length)
+      .map((d) => {
+        const meta = getDisplayDocumentMeta(d, lang);
+        return {
+          ...d,
+          title: meta.displayTitle,
+          description: meta.folderLabel
+            ? meta.displayDescription
+              ? `${meta.folderLabel} · ${meta.displayDescription}`
+              : meta.folderLabel
+            : meta.displayDescription || meta.roleLabel,
+          dateLabel: meta.displayDate,
+          isBuiltIn: false,
+        };
+      });
     return [...builtIn, ...uploaded];
   }, [documents, lang]);
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allGalleryDocs.filter((doc) => {
-      if (category === 'awards' && doc.sectionId !== 2 && doc.sectionId !== 13) return false;
+      if (category === 'awards' && doc.sectionId !== 2) return false;
       if (category === 'certs' && doc.sectionId !== 4) return false;
-      if (category === 'students' && doc.sectionId !== 9 && doc.sectionId !== 11) return false;
+      if (category === 'students' && doc.sectionId !== 8) return false;
 
       if (!q) return true;
       return (
@@ -119,9 +121,9 @@ export function AwardsGalleryPage({
   const counts = useMemo(
     () => ({
       all: allGalleryDocs.length,
-      awards: allGalleryDocs.filter((d) => d.sectionId === 2 || d.sectionId === 13).length,
+      awards: allGalleryDocs.filter((d) => d.sectionId === 2).length,
       certs: allGalleryDocs.filter((d) => d.sectionId === 4).length,
-      students: allGalleryDocs.filter((d) => d.sectionId === 9 || d.sectionId === 11).length,
+      students: allGalleryDocs.filter((d) => d.sectionId === 8).length,
     }),
     [allGalleryDocs]
   );
@@ -286,7 +288,7 @@ export function AwardsGalleryPage({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredDocs.map((doc, idx) => {
               const isImg = isImageType(doc.fileType, doc.fileName);
-              const isGoldFrame = doc.sectionId === 2 || doc.sectionId === 9 || doc.sectionId === 13;
+              const isGoldFrame = doc.sectionId === 2 || doc.sectionId === 8;
               return (
                 <motion.article
                   key={doc.id}

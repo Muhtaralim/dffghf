@@ -63,6 +63,9 @@ interface PortfolioWorkspaceProps {
   onSavePhoto: (blob: Blob | null) => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: (file: File) => Promise<void>;
+  onReplaceDocument: (docId: string, file: File) => Promise<void>;
+  onMoveDocument: (docId: string, targetSectionId: number) => Promise<void>;
+  onDownloadDocument: (doc: UploadedDocumentRecord) => void;
 }
 
 export function PortfolioWorkspace({
@@ -95,11 +98,16 @@ export function PortfolioWorkspace({
   onSavePhoto,
   onExportBackup,
   onImportBackup,
+  onReplaceDocument,
+  onMoveDocument,
+  onDownloadDocument,
 }: PortfolioWorkspaceProps) {
   const t = UI_TEXT[lang];
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [viewerDocId, setViewerDocId] = useState<string | null>(null);
+  const [customViewerDocs, setCustomViewerDocs] = useState<ViewerDocumentItem[] | null>(null);
+  const [customViewerActiveId, setCustomViewerActiveId] = useState<string | null>(null);
 
   const currentIndex = PORTFOLIO_SECTIONS.findIndex((s) => s.id === activeSectionId);
   const currentSection = PORTFOLIO_SECTIONS[currentIndex] ?? PORTFOLIO_SECTIONS[0];
@@ -114,10 +122,9 @@ export function PortfolioWorkspace({
   const getShortTitle = (id: number, fallback: string) =>
     lang === 'kk' && SECTION_COPY_KK[id] ? SECTION_COPY_KK[id].shortTitle : fallback;
 
-  const sectionDocs = useMemo(
-    () => documents.filter((d) => d.sectionId === activeSectionId),
-    [documents, activeSectionId]
-  );
+  const sectionDocs = useMemo(() => {
+    return documents.filter((d) => d.sectionId === activeSectionId);
+  }, [documents, activeSectionId]);
   const sectionNotes = notes.filter((n) => n.sectionId === activeSectionId);
 
   const builtInMediaItems = useMemo<ViewerDocumentItem[]>(() => {
@@ -127,7 +134,7 @@ export function PortfolioWorkspace({
       description: item.description,
       dateLabel: item.dateLabel,
       fileName: item.fileName,
-      fileType: item.fileName.endsWith('.jpg') ? 'image/jpeg' : 'image/png',
+      fileType: item.fileName.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
       previewUrl: item.src,
     }));
   }, [activeSectionId]);
@@ -196,9 +203,9 @@ export function PortfolioWorkspace({
   return (
     <section
       aria-labelledby="workspace-section-heading"
-      className="relative min-h-[calc(100dvh-4rem)] py-6 sm:py-11"
+      className="relative min-h-[calc(100dvh-6.25rem)] py-3 sm:py-4"
     >
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-8 space-y-4 sm:space-y-5">
+      <div className="relative max-w-[1600px] mx-auto px-3 sm:px-6 space-y-3 sm:space-y-3.5">
         {/* Clean Single-Row Page Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 no-print">
           <button
@@ -322,41 +329,10 @@ export function PortfolioWorkspace({
 
         {/* Dedicated Glass Folio Card for the Active Section */}
         <div className="glass-panel print-clean-paper rounded-[24px] sm:rounded-[28px] overflow-hidden">
-          {/* Deep Sapphire Luminous Section Header */}
-          <div className="relative bg-imperial-banner text-[#F4F7FF] px-5 sm:px-10 pt-6 sm:pt-10 pb-6 sm:pb-7 overflow-hidden">
-            {/* Subtle Ambient Tech Circuit Trace (Hidden on Print) */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 220 90"
-              fill="none"
-              className="pointer-events-none hidden sm:block absolute top-0 right-0 w-56 h-24 opacity-25 no-print"
-            >
-              <path
-                d="M220 22 H146 L124 44 H58 L40 26 H8"
-                stroke="#00D9FF"
-                strokeWidth="1.2"
-              />
-              <path
-                d="M220 52 H166 L148 70 H92"
-                stroke="#E9BD68"
-                strokeWidth="1.1"
-              />
-              <circle cx="58" cy="44" r="3" fill="#00D9FF" />
-              <circle cx="92" cy="70" r="2.5" fill="#E9BD68" />
-            </svg>
-
-            <div className="relative flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-                <span className="font-mono-num font-semibold text-[#E9BD68]">
-                  {String(currentSection.id).padStart(2, '0')} / {PORTFOLIO_SECTIONS.length}
-                </span>
-                <span className="text-[#00D9FF]/45 hidden sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span className="text-[#B8C9E2] hidden sm:inline">
-                  {profile.fullName} · {profile.groupName}
-                </span>
-              </div>
+          {/* Deep Sapphire Luminous Section Header (Hidden for Section 1 since GeneralInfoEditor has its own dedicated title) */}
+          {activeSectionId !== 1 && (
+            <div className="relative bg-imperial-banner text-[#F4F7FF] px-5 sm:px-8 pt-6 pb-6 overflow-hidden">
+            <div className="relative flex items-center justify-end gap-2.5 sm:gap-3 mb-2">
 
               {(isEditMode || saveSync.status === 'saving' || saveSync.status === 'error') && (
                 <div
@@ -431,16 +407,10 @@ export function PortfolioWorkspace({
               )}
             </div>
 
-            <div className="relative flex items-start sm:items-center gap-3.5 sm:gap-4">
-              <div
-                aria-hidden="true"
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#00D9FF]/14 border border-[#00D9FF]/40 text-[#00D9FF] flex items-center justify-center shrink-0 shadow-[0_8px_24px_-8px_rgba(0,217,255,0.38)]"
-              >
-                <SectionIcon className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={1.9} />
-              </div>
+            <div className="relative flex flex-col items-center justify-center text-center py-2 px-2">
               <h1
                 id="workspace-section-heading"
-                className="font-display text-xl sm:text-3xl lg:text-4xl font-bold text-[#F4F7FF] tracking-tight leading-tight"
+                className="font-display font-[700] text-[36px] sm:text-[40px] text-[#DCC18B] tracking-tight leading-tight drop-shadow-[0_2px_14px_rgba(220,193,139,0.35)]"
               >
                 {getTitle(currentSection.id, currentSection.title)}
               </h1>
@@ -449,12 +419,13 @@ export function PortfolioWorkspace({
             {/* Luminous Cyan & Gold Hairline */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-[#00D9FF] via-[#E9BD68]/80 to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-transparent via-[#E9BD68] to-transparent"
             />
           </div>
+          )}
 
           {/* Body */}
-          <div className="px-4 sm:px-10 py-6 sm:py-10">
+          <div className="px-4 sm:px-8 py-4 sm:py-5">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSectionId}
@@ -468,6 +439,7 @@ export function PortfolioWorkspace({
                     profile={profile}
                     customPhotoBlob={customPhotoBlob}
                     isEditMode={isEditMode}
+                    lang={lang}
                     onSaveProfile={onSaveProfile}
                     onSavePhoto={onSavePhoto}
                   />
@@ -476,25 +448,50 @@ export function PortfolioWorkspace({
                 <SectionBuiltInContent
                   sectionId={activeSectionId}
                   lang={lang}
-                  onOpenMedia={(mediaId) => setViewerDocId(mediaId)}
-                />
-
-                <SectionDocumentsManager
-                  section={currentSection}
-                  documents={sectionDocs}
-                  notes={sectionNotes}
+                  onOpenMedia={(mediaId) => {
+                    setCustomViewerDocs(null);
+                    setCustomViewerActiveId(null);
+                    setViewerDocId(mediaId);
+                  }}
+                  onOpenCustomViewer={(items, activeId) => {
+                    setViewerDocId(null);
+                    setCustomViewerDocs(items);
+                    setCustomViewerActiveId(activeId);
+                  }}
+                  documents={documents}
                   isEditMode={isEditMode}
-                  lang={lang}
-                  hasBuiltInContent={activeSectionId >= 1 && activeSectionId <= 10}
-                  onOpenDocument={setViewerDocId}
                   onUploadFiles={onUploadFiles}
                   onUpdateDocument={onUpdateDocument}
-                  onBatchUpdateDocuments={onBatchUpdateDocuments}
                   onDeleteDocument={onDeleteDocument}
-                  onReorderDocument={onReorderDocument}
-                  onSaveNote={onSaveNote}
-                  onDeleteNote={onDeleteNote}
+                  onReplaceDocument={onReplaceDocument}
+                  onDownloadDocument={onDownloadDocument}
                 />
+
+                {isEditMode && (
+                  <SectionDocumentsManager
+                    section={currentSection}
+                    documents={sectionDocs}
+                    notes={sectionNotes}
+                    isEditMode={isEditMode}
+                    lang={lang}
+                    hasBuiltInContent={activeSectionId >= 1 && activeSectionId <= 10}
+                    onOpenDocument={(docId) => {
+                      setCustomViewerDocs(null);
+                      setCustomViewerActiveId(null);
+                      setViewerDocId(docId);
+                    }}
+                    onUploadFiles={onUploadFiles}
+                    onUpdateDocument={onUpdateDocument}
+                    onBatchUpdateDocuments={onBatchUpdateDocuments}
+                    onDeleteDocument={onDeleteDocument}
+                    onReorderDocument={onReorderDocument}
+                    onSaveNote={onSaveNote}
+                    onDeleteNote={onDeleteNote}
+                    onReplaceDocument={onReplaceDocument}
+                    onMoveDocument={onMoveDocument}
+                    onDownloadDocument={onDownloadDocument}
+                  />
+                )}
               </motion.div>
             </AnimatePresence>
           </div>
@@ -579,10 +576,20 @@ export function PortfolioWorkspace({
 
       {/* Fullscreen Document Preview Modal */}
       <DocumentViewerModal
-        documents={combinedViewerDocs}
-        activeDocId={viewerDocId}
-        onClose={() => setViewerDocId(null)}
-        onNavigate={(id) => setViewerDocId(id)}
+        documents={customViewerDocs || combinedViewerDocs}
+        activeDocId={customViewerActiveId || viewerDocId}
+        onClose={() => {
+          setCustomViewerDocs(null);
+          setCustomViewerActiveId(null);
+          setViewerDocId(null);
+        }}
+        onNavigate={(id) => {
+          if (customViewerDocs) {
+            setCustomViewerActiveId(id);
+          } else {
+            setViewerDocId(id);
+          }
+        }}
       />
     </section>
   );

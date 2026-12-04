@@ -10,6 +10,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Palette,
   Printer,
   QrCode,
   Search,
@@ -56,6 +57,8 @@ interface HeaderProps {
   onExitEditMode: () => void;
   onOpenQr: () => void;
   onOpenFullPrint: () => void;
+  designEditorOpen: boolean;
+  onToggleDesignEditor: () => void;
   onSignInCloud: () => Promise<void>;
   onSignOutCloud: () => Promise<void>;
   onPublishCloud: () => Promise<void>;
@@ -85,6 +88,8 @@ export function Header({
   onExitEditMode,
   onOpenQr,
   onOpenFullPrint,
+  designEditorOpen,
+  onToggleDesignEditor,
   onSignInCloud,
   onSignOutCloud,
   onPublishCloud,
@@ -152,6 +157,7 @@ export function Header({
     }));
 
     const uploadedMatches = documents
+      .filter((d) => d.sectionId >= 1 && d.sectionId <= PORTFOLIO_SECTIONS.length)
       .map((d) => ({ doc: d, meta: getDisplayDocumentMeta(d, lang) }))
       .filter(
         ({ doc, meta }) =>
@@ -184,8 +190,10 @@ export function Header({
     return notes
       .filter(
         (n) =>
-          n.title.toLowerCase().includes(normalizedQuery) ||
-          n.content.toLowerCase().includes(normalizedQuery)
+          n.sectionId >= 1 &&
+          n.sectionId <= PORTFOLIO_SECTIONS.length &&
+          (n.title.toLowerCase().includes(normalizedQuery) ||
+            n.content.toLowerCase().includes(normalizedQuery))
       )
       .slice(0, 5);
   }, [notes, normalizedQuery]);
@@ -204,61 +212,73 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#031126]/86 backdrop-blur-xl border-b border-[#00D9FF]/20 shadow-[0_8px_36px_rgba(1,8,22,0.55)] no-print">
+      <header className="sticky top-0 z-40 bg-[#040D24]/82 backdrop-blur-xl border-b border-white/15 shadow-[0_8px_36px_rgba(2,6,20,0.6)] no-print">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00D9FF]/55 to-transparent"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px]"
+          style={{
+            background:
+              'linear-gradient(to right, var(--design-accent-primary, #22D3EE), var(--design-accent-secondary, #8B5CF6), var(--design-accent-primary, #22D3EE))',
+            opacity: 0.7,
+          }}
         />
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
-          {/* Zone 1: Custom Education + IT Brand Emblem -> Page 1 */}
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-8 h-14 flex items-center justify-between gap-2 sm:gap-6">
+          {/* Zone 1: Custom Glowing Laptop + Graduation Cap Brand Emblem -> Page 1 */}
           <button
             type="button"
             onClick={onGoCover}
             aria-label={`${t.brand} — ${t.navHome}`}
-            className="inline-flex items-center gap-2.5 text-left text-[#F4F7FF] hover:text-[#00D9FF] transition-colors whitespace-nowrap shrink-0 group"
+            className="inline-flex items-center gap-2.5 text-left text-[#F8FAFF] hover:text-[#22D3EE] transition-colors whitespace-nowrap shrink-0 group"
           >
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#102B4D] to-[#071D3B] border border-[#00D9FF]/35 group-hover:border-[#E9BD68]/70 flex items-center justify-center shadow-[0_0_16px_rgba(0,217,255,0.2)] transition-colors shrink-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#0F2A5C] to-[#071636] border border-[#22D3EE]/45 group-hover:border-[#A855F7]/75 flex items-center justify-center shadow-[0_0_18px_rgba(34,211,238,0.28)] transition-colors shrink-0">
               <svg className="w-5 h-5" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                <polygon
-                  points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5"
-                  stroke="#00D9FF"
+                {/* Laptop frame */}
+                <rect
+                  x="6"
+                  y="7"
+                  width="24"
+                  height="17"
+                  rx="2.5"
+                  stroke="#22D3EE"
                   strokeWidth="1.6"
-                  fill="rgba(52,120,246,0.18)"
+                  fill="rgba(37,99,235,0.22)"
                 />
+                {/* Laptop base */}
                 <path
-                  d="M11 16L18 12.5L25 16L18 19.5L11 16Z"
-                  stroke="#E9BD68"
-                  strokeWidth="1.6"
+                  d="M3.5 27.5 H32.5 L30.2 24.5 H5.8 Z"
+                  stroke="#38BDF8"
+                  strokeWidth="1.35"
+                  fill="rgba(34,211,238,0.16)"
+                  strokeLinejoin="round"
+                />
+                {/* Graduation cap inside screen */}
+                <path
+                  d="M11.5 14.5 L18 11.2 L24.5 14.5 L18 17.8 L11.5 14.5Z"
+                  stroke="#E0F2FE"
+                  strokeWidth="1.45"
                   strokeLinejoin="round"
                 />
                 <path
-                  d="M14 18V22.5C14 23.6 15.8 24.5 18 24.5C20.2 24.5 22 23.6 22 22.5V18"
-                  stroke="#F4F7FF"
-                  strokeWidth="1.5"
+                  d="M14 16V19.6C14 20.5 15.8 21.3 18 21.3C20.2 21.3 22 20.5 22 19.6V16"
+                  stroke="#C084FC"
+                  strokeWidth="1.35"
                   strokeLinecap="round"
                 />
-                <circle cx="25" cy="16" r="1.4" fill="#00D9FF" />
               </svg>
             </span>
-            <span className="flex flex-col leading-tight">
-              <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-tight">
-                {t.brand}
-              </span>
-              <span className="hidden lg:block text-[10px] font-medium text-[#B8C9E2]/85 tracking-wide">
-                {lang === 'kk' ? 'Оқытушы · Куратор' : 'Преподаватель · Куратор'}
-              </span>
+            <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-tight">
+              {t.brand}
             </span>
           </button>
 
-          {/* Zone 2: Clean single-line navigation with glowing oval/pill contour on active tab */}
+          {/* Zone 2: Clean single-line navigation with glowing cyan oval contour on active tab */}
           <nav
             aria-label="Основная навигация"
-            className="hidden md:flex items-center gap-2 lg:gap-3 text-sm font-medium text-[#B8C9E2]"
+            className="hidden md:flex items-center gap-2 lg:gap-4 text-sm font-medium text-[#C7DAFA]"
           >
             {[
               { id: 'cover' as const, label: t.navHome, onClick: onGoCover },
               { id: 'contents' as const, label: t.navContents, onClick: onGoContents },
-              { id: 'awards' as const, label: t.navAwards, onClick: onGoAwards },
               { id: 'reviews' as const, label: t.navReviews, onClick: onGoReviews },
             ].map((item) => {
               const isActive = page === item.id;
@@ -271,8 +291,8 @@ export function Header({
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative px-4 py-1.5 rounded-full transition-all duration-200 whitespace-nowrap shrink-0 border ${
                     isActive
-                      ? 'text-[#F4F7FF] font-semibold bg-[#0B254B]/85 border-[#00D9FF]/80 shadow-[0_0_22px_-3px_rgba(0,217,255,0.55),inset_0_0_12px_rgba(0,217,255,0.2)]'
-                      : 'border-transparent hover:text-[#F4F7FF] hover:bg-[#102B4D]/45 hover:border-[#00D9FF]/30'
+                      ? 'text-[#FFFFFF] font-semibold bg-[#0C2B5E]/85 border-[#22D3EE]/90 shadow-[0_0_24px_-2px_rgba(34,211,238,0.62),inset_0_0_14px_rgba(34,211,238,0.28)]'
+                      : 'border-transparent hover:text-[#FFFFFF] hover:bg-[#122D61]/55 hover:border-[#38BDF8]/35'
                   }`}
                 >
                   <span>{item.label}</span>
@@ -281,22 +301,22 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Glass Language Toggle + Search Button + All Sections Drawer Button */}
+          {/* Zone 3: Glass Language Toggle (Violet-Blue Active Pill) + Search + All Sections Drawer */}
           <div className="flex items-center gap-2 shrink-0">
             <div
               role="group"
               aria-label="Язык интерфейса"
-              className="inline-flex items-center p-0.5 rounded-full bg-[#071D3B]/95 border border-[#00D9FF]/28 shadow-[inset_0_1px_4px_rgba(0,0,0,0.45)] shrink-0"
+              className="inline-flex items-center p-0.5 rounded-full bg-[#071636]/95 border border-[#8B5CF6]/42 shadow-[0_0_16px_-6px_rgba(139,92,246,0.45),inset_0_1px_4px_rgba(0,0,0,0.45)] shrink-0"
             >
               <button
                 type="button"
                 onClick={() => onChangeLang('ru')}
                 aria-label="Переключить интерфейс на русский язык"
                 aria-pressed={lang === 'ru'}
-                className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold transition-all min-h-[32px] ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold transition-all min-h-[30px] ${
                   lang === 'ru'
-                    ? 'bg-gradient-to-r from-[#3478F6] to-[#00B8E6] text-[#F4F7FF] shadow-[0_0_14px_rgba(0,217,255,0.4)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
+                    ? 'bg-gradient-to-r from-[#4F46E5] via-[#7C3AED] to-[#A855F7] text-[#FFFFFF] shadow-[0_0_16px_rgba(168,85,247,0.55)]'
+                    : 'text-[#C7DAFA] hover:text-[#FFFFFF]'
                 }`}
               >
                 RU
@@ -306,15 +326,68 @@ export function Header({
                 onClick={() => onChangeLang('kk')}
                 aria-label="Интерфейсті қазақ тіліне ауыстыру"
                 aria-pressed={lang === 'kk'}
-                className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold transition-all min-h-[32px] ${
+                className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-bold transition-all min-h-[30px] ${
                   lang === 'kk'
-                    ? 'bg-gradient-to-r from-[#E9BD68]/90 to-[#3478F6] text-[#F4F7FF] shadow-[0_0_14px_rgba(233,189,104,0.35)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
+                    ? 'bg-gradient-to-r from-[#06B6D4] via-[#3B82F6] to-[#8B5CF6] text-[#FFFFFF] shadow-[0_0_16px_rgba(34,211,238,0.5)]'
+                    : 'text-[#C7DAFA] hover:text-[#FFFFFF]'
                 }`}
               >
                 ҚАЗ
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onToggleDesignEditor}
+              aria-label={lang === 'kk' ? 'Дизайн редакторын ашу' : 'Открыть редактор дизайна сайта'}
+              aria-pressed={designEditorOpen}
+              title={lang === 'kk' ? 'Дизайн редакторы' : 'Редактор страниц и дизайна'}
+              style={
+                designEditorOpen
+                  ? {
+                      borderColor: 'var(--design-accent-primary, #22D3EE)',
+                      boxShadow:
+                        '0 0 20px -4px rgba(var(--design-primary-rgb), 0.7)',
+                    }
+                  : undefined
+              }
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold transition-all min-h-[36px] shrink-0 whitespace-nowrap ${
+                designEditorOpen
+                  ? 'bg-[#0C2B5E]/90 text-[#FFFFFF] border'
+                  : 'btn-tech-glass text-[#E0F2FE] hover:text-[#FFFFFF]'
+              }`}
+            >
+              <Palette
+                className="w-4 h-4 shrink-0"
+                style={{ color: 'var(--design-accent-primary, #22D3EE)' }}
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">{lang === 'kk' ? 'Дизайн' : 'Дизайн'}</span>
+            </button>
+
+            {isEditMode ? (
+              <button
+                type="button"
+                onClick={onExitEditMode}
+                aria-label={lang === 'kk' ? 'Өңдеуді аяқтау' : 'Завершить редактирование'}
+                title={lang === 'kk' ? 'Өңдеуді аяқтау' : 'Завершить режим редактирования'}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 transition-all min-h-[36px] shrink-0 whitespace-nowrap"
+              >
+                <Unlock className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span className="hidden lg:inline">{lang === 'kk' ? 'Аяқтау' : 'Завершить'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onRequestEditMode}
+                aria-label={lang === 'kk' ? 'Өңдеу режимін қосу' : 'Включить режим редактирования'}
+                title={lang === 'kk' ? 'Өңдеу режимі' : 'Режим редактирования портфолио'}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold btn-tech-glass text-[#E0F2FE] hover:text-[#FFFFFF] transition-all min-h-[36px] shrink-0 whitespace-nowrap"
+              >
+                <Lock className="w-4 h-4 shrink-0 text-[#E9BD68]" aria-hidden="true" />
+                <span className="hidden lg:inline">{lang === 'kk' ? 'Редакциялау' : 'Редактировать'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -324,7 +397,7 @@ export function Header({
               }}
               aria-label="Поиск по портфолио"
               title="Поиск по портфолио"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full btn-tech-glass text-[#B8C9E2] hover:text-[#00D9FF] shrink-0"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full btn-tech-glass text-[#C7DAFA] hover:text-[#22D3EE] shrink-0"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -333,11 +406,11 @@ export function Header({
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={`Открыть меню навигации: ${t.drawerTitle}`}
-              className="relative inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold btn-tech-glass rounded-full whitespace-nowrap shrink-0 min-h-[40px]"
+              className="relative inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold btn-tech-glass rounded-full whitespace-nowrap shrink-0 min-h-[36px]"
               aria-expanded={drawerOpen}
               aria-controls="sections-drawer"
             >
-              <Menu className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+              <Menu className="w-4 h-4 text-[#22D3EE] shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t.allSectionsBtn}</span>
               {isEditMode && (
                 <span
@@ -442,24 +515,7 @@ export function Header({
                   )}
                 </label>
 
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      onGoAwards();
-                    }}
-                    aria-label={`Перейти в раздел: ${t.navAwards}`}
-                    aria-current={page === 'awards' ? 'page' : undefined}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors min-h-[38px] ${
-                      page === 'awards'
-                        ? 'bg-[#3478F6]/30 text-[#F4F7FF] border-[#E9BD68]/60'
-                        : 'bg-[#102B4D]/65 text-[#F4F7FF] border-[#00D9FF]/20 hover:bg-[#163864]'
-                    }`}
-                  >
-                    <Trophy className="w-3.5 h-3.5 text-[#E9BD68] shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.navAwards}</span>
-                  </button>
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -668,6 +724,18 @@ export function Header({
                     className="py-1 text-[#B8C9E2] hover:text-[#00D9FF] transition-colors whitespace-nowrap"
                   >
                     {t.navContents}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      onToggleDesignEditor();
+                    }}
+                    aria-label={lang === 'kk' ? 'Дизайн редакторы' : 'Редактор дизайна'}
+                    className="inline-flex items-center gap-1.5 py-1 text-[#C084FC] hover:text-[#FFFFFF] transition-colors whitespace-nowrap"
+                  >
+                    <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{lang === 'kk' ? 'Дизайн' : 'Дизайн'}</span>
                   </button>
                   <button
                     type="button"

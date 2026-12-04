@@ -4,17 +4,12 @@ import {
   BookOpenText,
   ClipboardList,
   Clock,
-  Compass,
   Feather,
   GraduationCap,
   HeartHandshake,
   IdCard,
-  Lightbulb,
-  Medal,
-  Presentation,
   Trophy,
   UserRound,
-  Users,
 } from 'lucide-react';
 
 export interface PortfolioSectionMeta {
@@ -41,8 +36,8 @@ export const PORTFOLIO_SECTIONS: PortfolioSectionMeta[] = [
   {
     id: 2,
     slug: 'development',
-    title: 'Профессиональное развитие и достижения',
-    shortTitle: 'Развитие и достижения',
+    title: 'Профессиональные достижения педагога',
+    shortTitle: 'Достижения педагога',
     icon: Award,
     uploadHint:
       'Загрузите грамоты, дипломы, благодарственные письма и награды за профессиональную и кураторскую деятельность.',
@@ -51,8 +46,8 @@ export const PORTFOLIO_SECTIONS: PortfolioSectionMeta[] = [
   {
     id: 3,
     slug: 'methodology',
-    title: 'Методическая и творческая деятельность',
-    shortTitle: 'Методика и творчество',
+    title: 'Методическая и инновационная деятельность',
+    shortTitle: 'Методика и инновации',
     icon: BookOpenText,
     uploadHint:
       'Загрузите методические разработки, планы открытых уроков, статьи, презентации и творческие проекты.',
@@ -80,23 +75,23 @@ export const PORTFOLIO_SECTIONS: PortfolioSectionMeta[] = [
   },
   {
     id: 6,
-    slug: 'curatorial-hours',
-    title: 'Кураторские часы',
-    shortTitle: 'Кураторские часы',
+    slug: 'educational-work',
+    title: 'Воспитательная работа',
+    shortTitle: 'Воспитательная работа',
     icon: Clock,
     uploadHint:
-      'Загрузите сценарии проведённых кураторских часов, презентации, планы встреч и фотоотчёты с группой 4ПВТ-23-2.',
-    acceptedExamples: 'Сценарии, презентации, фотоотчёты, протоколы (PDF, PPTX, DOCX, JPG, PNG)',
+      'Загрузите годовой план, тематический план, журнал куратора, краткосрочные планы (КСП), презентационные материалы и фотоотчёты кураторских часов.',
+    acceptedExamples: 'Планы, журналы, презентации, сценарии, фотоотчёты (PDF, PPTX, DOCX, DOC, PPT, JPG, PNG)',
   },
   {
     id: 7,
-    slug: 'documentation',
-    title: 'Кураторская документация, воспитание и работа с родителями',
-    shortTitle: 'Документация и родители',
+    slug: 'students-and-parents',
+    title: 'Работа со студентами и родителями',
+    shortTitle: 'Студенты и родители',
     icon: ClipboardList,
     uploadHint:
-      'Загрузите план воспитательной работы, журнал куратора, протоколы родительских собраний и материалы по работе с семьями.',
-    acceptedExamples: 'Планы, протоколы собраний, отчёты, фото встреч (PDF, DOCX, XLSX, JPG)',
+      'Загрузите материалы успеваемости SmartNation, профилактической работы и взаимодействия с родителями (протоколы собраний, фотоотчёты).',
+    acceptedExamples: 'Документы SmartNation, протоколы родительских собраний, фотоотчёты (PDF, DOCX, XLSX, JPG, PNG)',
   },
   {
     id: 8,
@@ -105,78 +100,8 @@ export const PORTFOLIO_SECTIONS: PortfolioSectionMeta[] = [
     shortTitle: 'Моя группа',
     icon: HeartHandshake,
     uploadHint:
-      'Загрузите лучшие фотографии группы 4ПВТ-23-2, отчёты о мероприятиях, волонтёрстве, традициях и отзывы студентов.',
-    acceptedExamples: 'Фотогалерея группы, презентации, видео, отзывы (JPG, PNG, PDF, MP4)',
-  },
-  {
-    id: 9,
-    slug: 'student-achievements',
-    title: 'Достижения студентов группы',
-    shortTitle: 'Успехи студентов',
-    icon: Trophy,
-    uploadHint:
-      'Загрузите дипломы, грамоты, сертификаты олимпиад, конкурсов, хакатонов, научных и спортивных побед студентов группы 4ПВТ-23-2.',
-    acceptedExamples: 'Дипломы студентов, грамоты, сертификаты, фото награждений (PDF, JPG, PNG)',
-  },
-  {
-    id: 10,
-    slug: 'conclusion',
-    title: 'Заключение',
-    shortTitle: 'Заключение',
-    icon: Feather,
-    uploadHint:
-      'Добавьте итоговый текст, педагогическое кредо, выводы или прикрепите итоговую презентацию и документы.',
-    acceptedExamples: 'Итоговый текст, презентация, отзывы, благодарности (PDF, DOCX, PPTX, JPG)',
-  },
-  {
-    id: 11,
-    slug: 'pedagogical-group-achievements',
-    title: 'Педагогическая деятельность и достижения группы',
-    shortTitle: 'Пед. деятельность и группа',
-    icon: Compass,
-    uploadHint:
-      'Загрузите материалы или всю папку «Педагогическая деятельность, достижения группы» (отчёты, грамоты, фото, таблицы).',
-    acceptedExamples: 'Отчёты, грамоты, фото, презентации, таблицы (PDF, DOCX, PPTX, XLSX, JPG)',
-  },
-  {
-    id: 12,
-    slug: 'curatorial-presentations',
-    title: 'Презентации для кураторского часа',
-    shortTitle: 'Презентации куратор. часа',
-    icon: Presentation,
-    uploadHint:
-      'Загрузите презентации PowerPoint, PDF-слайды и материалы из папки «Презентации для кураторского часа».',
-    acceptedExamples: 'Презентации, слайды, раздаточные материалы (PPTX, PPT, PDF, JPG, PNG)',
-  },
-  {
-    id: 13,
-    slug: 'professional-achievements',
-    title: 'Профессиональные достижения',
-    shortTitle: 'Проф. достижения',
-    icon: Medal,
-    uploadHint:
-      'Загрузите дипломы, сертификаты, грамоты и награды из папки «Профессиональные достижения».',
-    acceptedExamples: 'Дипломы, грамоты, благодарности, сканы наград (PDF, JPG, PNG, DOCX)',
-  },
-  {
-    id: 14,
-    slug: 'parents',
-    title: 'Родители',
-    shortTitle: 'Родители',
-    icon: Users,
-    uploadHint:
-      'Загрузите протоколы родительских собраний, памятки, отчёты и фотографии из папки «Родители».',
-    acceptedExamples: 'Протоколы, памятки, фото собраний, анкеты (PDF, DOCX, XLSX, JPG, PNG)',
-  },
-  {
-    id: 15,
-    slug: 'creative-working-groups',
-    title: 'Участие в творческих (экспертных, рабочих) группах, проектах',
-    shortTitle: 'Творческие группы и проекты',
-    icon: Lightbulb,
-    uploadHint:
-      'Загрузите приказы, справки, протоколы и материалы проектов из папки «Участие в творческих (экспертных, рабочих) группах, проектах».',
-    acceptedExamples: 'Приказы, справки, проектные работы, фото (PDF, DOCX, PPTX, JPG, PNG)',
+      'Загрузите портреты студентов, дипломы, международные победы, летопись группы и копилку достижений.',
+    acceptedExamples: 'Портреты, дипломы, фотогалерея, видео (PDF, JPG, PNG, MP4)',
   },
 ];
 
@@ -195,7 +120,7 @@ export const DEFAULT_CURATOR_PROFILE: CuratorProfileData = {
   contestTitle: '«Лучший куратор — 2026»',
   groupName: '4ПВТ-23-2',
   education:
-    'Имеет высшее образование, окончила университет «Аулие-Ата» по специальности «Информационные системы (в экономике)».',
+    'Имеет высшее образование, окончила Университет «Аулие-Ата» по специальности «Информационные системы (в экономике)»',
   teachingExperience: '16 лет',
   curatorialExperience: '4 года',
   values: [

@@ -3,8 +3,8 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Code2,
   Download,
-  FolderOpen,
   HeartHandshake,
   Printer,
   Trophy,
@@ -35,19 +35,12 @@ interface ContentsGridProps {
 const SECTION_DESCRIPTORS: Record<number, string> = {
   1: 'Образование, стаж работы и ценности',
   2: 'Грамоты, дипломы и профессиональные награды',
-  3: 'Методические разработки и открытые уроки',
+  3: 'Методические разработки, инновации и открытые уроки',
   4: 'Сертификаты и курсы повышения квалификации',
   5: 'Состав, структура и показатели группы 4ПВТ-23-2',
   6: 'Сценарии, планы и фотоотчёты кураторских часов',
   7: 'Планы, протоколы и взаимодействие с родителями',
-  8: 'Традиции, внеучебная жизнь и события группы',
-  9: 'Олимпиады, конкурсы и победы студентов',
-  10: 'Итоги работы, выводы и педагогическое кредо',
-  11: 'Материалы педагогической работы и успехи группы',
-  12: 'Слайды и презентации для проведения кураторских часов',
-  13: 'Личные профессиональные награды и достижения',
-  14: 'Собрания, протоколы и взаимодействие с родителями',
-  15: 'Работа в экспертных, творческих группах и проектах',
+  8: 'От студенческой активности к профессиональному становлению',
 };
 
 function formatMaterialsLabel(docs: number, notes: number, lang: AppLang): string {
@@ -87,13 +80,12 @@ export function ContentsGrid({
   const t = UI_TEXT[lang];
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
-  const leftColumn = PORTFOLIO_SECTIONS.slice(0, 5);
-  const rightColumn = PORTFOLIO_SECTIONS.slice(5, 10);
-  const folderSections = PORTFOLIO_SECTIONS.slice(10);
+  const leftColumn = PORTFOLIO_SECTIONS.slice(0, 4);
+  const rightColumn = PORTFOLIO_SECTIONS.slice(4);
 
   const filledSectionsCount = PORTFOLIO_SECTIONS.filter((sec) => {
     const st = countsBySection[sec.id];
-    return sec.id <= 10 || (st && st.docs + st.notes > 0);
+    return sec.id <= 8 || (st && st.docs + st.notes > 0);
   }).length;
 
   const builtInCountBySection: Record<number, number> = {};
@@ -120,11 +112,11 @@ export function ContentsGrid({
   return (
     <section
       aria-labelledby="contents-heading"
-      className="relative min-h-[calc(100dvh-4rem)] flex items-center overflow-hidden py-8 sm:py-14"
+      className="relative min-h-[calc(100dvh-6.25rem)] flex items-center overflow-hidden py-5 sm:py-8"
     >
       <div className="relative max-w-6xl w-full mx-auto px-4 sm:px-8">
         {/* Top Utility Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-8 sm:mb-10">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 sm:mb-6">
           <button
             type="button"
             onClick={onGoCover}
@@ -185,59 +177,68 @@ export function ContentsGrid({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="relative text-center max-w-2xl mx-auto mb-9"
+          className="relative text-center max-w-2xl mx-auto mb-6"
         >
-          {/* Ambient Holographic Laptop + Graduation Cap SVG (Ref 4 accent) */}
+          {/* Ambient Holographic Laptop with Code Lines + Graduation Cap & Books SVG */}
           <svg
             aria-hidden="true"
-            viewBox="0 0 130 96"
+            viewBox="0 0 160 110"
             fill="none"
-            className="pointer-events-none hidden lg:block absolute -top-2 -right-40 w-32 h-24 opacity-30"
+            className="pointer-events-none hidden lg:block absolute -top-4 -right-48 w-44 h-32 opacity-85"
           >
             <rect
-              x="22"
-              y="22"
-              width="86"
-              height="52"
-              rx="6"
+              x="26"
+              y="18"
+              width="92"
+              height="58"
+              rx="8"
               stroke="#00D9FF"
-              strokeWidth="1.2"
-              fill="rgba(7,29,59,0.55)"
+              strokeWidth="1.6"
+              fill="rgba(7,29,59,0.82)"
             />
-            <path d="M12 80 H118" stroke="#E9BD68" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M12 84 H134" stroke="#E9BD68" strokeWidth="2" strokeLinecap="round" />
+            <path d="M38 38 L32 46 L38 54 M102 38 L108 46 L102 54" stroke="#00D9FF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             <path
-              d="M44 42 L65 32 L86 42 L65 52 L44 42Z"
+              d="M52 42 L70 30 L88 42 L70 54 L52 42Z"
               stroke="#B9A4FF"
-              strokeWidth="1.4"
+              strokeWidth="1.6"
               strokeLinejoin="round"
+              fill="rgba(137,87,245,0.3)"
             />
             <path
-              d="M53 47 V57 C53 60 58 62 65 62 C72 62 77 60 77 57 V47"
+              d="M60 48 V58 C60 62 65 65 70 65 C75 65 80 62 80 58 V48"
               stroke="#00D9FF"
-              strokeWidth="1.3"
+              strokeWidth="1.5"
               strokeLinecap="round"
             />
-            <circle cx="86" cy="42" r="2" fill="#E9BD68" />
+            <circle cx="88" cy="42" r="2.5" fill="#E9BD68" />
+            {/* Stack of books on right */}
+            <rect x="122" y="52" width="28" height="6" rx="2" fill="#E9BD68" opacity="0.85" />
+            <rect x="120" y="60" width="32" height="7" rx="2" fill="#3478F6" opacity="0.85" />
+            <rect x="124" y="69" width="26" height="6" rx="2" fill="#8957F5" opacity="0.85" />
           </svg>
-
-          <div className="inline-flex items-center gap-3 mb-4" aria-hidden="true">
-            <span className="w-12 h-px bg-[#00D9FF]/35" />
-            <span className="w-2 h-2 rotate-45 bg-[#E9BD68] shadow-[0_0_10px_rgba(233,189,104,0.8)]" />
-            <span className="w-12 h-px bg-[#00D9FF]/35" />
-          </div>
 
           <h1
             id="contents-heading"
-            className="font-display text-3xl sm:text-5xl font-bold bg-gradient-to-r from-[#F4F7FF] via-[#F4F7FF] to-[#FFE3A1] bg-clip-text text-transparent tracking-tight leading-tight"
+            className="font-display text-2xl sm:text-4xl font-bold bg-gradient-to-r from-[#F4F7FF] via-[#F4F7FF] to-[#FFE3A1] bg-clip-text text-transparent tracking-tight leading-tight"
           >
-            {t.contentsTitle}
+            {lang === 'kk' ? 'Қызмет бағыттары' : 'Направления деятельности'}
           </h1>
 
-          <p className="text-sm sm:text-base text-[#B8C9E2] mt-3 leading-relaxed">
-            {CURATOR_PROFILE_FALLBACK}
-          </p>
+          {/* Clean unboxed IT & Programming disciplines line */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono-num text-[11px] text-[#00D9FF]/90">
+            <span>Python</span>
+            <span aria-hidden="true" className="text-[#B8C9E2]/45">·</span>
+            <span>Web &amp; UI</span>
+            <span aria-hidden="true" className="text-[#B8C9E2]/45">·</span>
+            <span>SQL</span>
+            <span aria-hidden="true" className="text-[#B8C9E2]/45">·</span>
+            <span>{lang === 'kk' ? 'Жасанды интеллект' : 'Искусственный интеллект'}</span>
+            <span aria-hidden="true" className="text-[#B8C9E2]/45">·</span>
+            <span className="text-[#E9BD68]">WorldSkills</span>
+          </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#B8C9E2]">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#B8C9E2]">
             <span>
               <strong className="font-mono-num text-[#F4F7FF]">
                 {filledSectionsCount} / {PORTFOLIO_SECTIONS.length}
@@ -276,7 +277,7 @@ export function ContentsGrid({
         </motion.div>
 
         {/* Bento Spotlight Cards: Awards Showcase, Book of Gratitude, Full Portfolio PDF */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
           <button
             type="button"
             onClick={onOpenAwards}
@@ -360,9 +361,9 @@ export function ContentsGrid({
         </div>
 
         {/* Main 2-Column 5 + 5 Bento Grid (01–05 Left, 06–10 Right) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 lg:gap-6 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:gap-4 items-stretch">
           {[leftColumn, rightColumn].map((items, colIdx) => (
-            <div key={colIdx} className="grid grid-rows-5 gap-3.5">
+            <div key={colIdx} className="grid grid-rows-5 gap-2.5 sm:gap-3">
               {items.map((section, idx) => {
                 const SectionIcon = section.icon;
                 const stats = countsBySection[section.id] || { docs: 0, notes: 0 };
@@ -384,7 +385,7 @@ export function ContentsGrid({
                       delay: (colIdx * 5 + idx) * 0.025,
                       ease: [0.16, 1, 0.3, 1],
                     }}
-                    className="group relative w-full h-full text-left rounded-2xl glass-card hover:border-[#00D9FF]/60 px-4 py-4 sm:px-5 sm:py-4.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-16px_rgba(0,217,255,0.26)] flex items-center justify-between gap-3.5 overflow-hidden min-h-[88px]"
+                    className="group relative w-full h-full text-left rounded-2xl glass-card hover:border-[#00D9FF]/60 px-3.5 py-3 sm:px-4 sm:py-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-16px_rgba(0,217,255,0.26)] flex items-center justify-between gap-3 overflow-hidden min-h-[72px]"
                   >
                     <span
                       aria-hidden="true"
@@ -441,99 +442,6 @@ export function ContentsGrid({
             </div>
           ))}
         </div>
-
-        {/* Additional 5 Folder Sections (11–15) */}
-        {folderSections.length > 0 && (
-          <div className="mt-14 pt-10 border-t border-[#00D9FF]/16">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-              <div className="flex items-center gap-2.5">
-                <FolderOpen className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F4F7FF]">
-                  {t.additionalMaterials}
-                </h2>
-              </div>
-              <span className="text-xs font-mono-num text-[#B8C9E2]">
-                11 — 15 · {t.foldersCount}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              {folderSections.map((section, idx) => {
-                const SectionIcon = section.icon;
-                const stats = countsBySection[section.id] || { docs: 0, notes: 0 };
-                const total = stats.docs + stats.notes;
-                const materialsText = formatMaterialsLabel(stats.docs, stats.notes, lang);
-                const isLastOdd =
-                  folderSections.length % 2 === 1 && idx === folderSections.length - 1;
-
-                return (
-                  <motion.button
-                    key={section.id}
-                    type="button"
-                    onClick={() => onSelectSection(section.id)}
-                    aria-label={`Открыть раздел ${section.id}: ${getTitle(section.id, section.title)}`}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.32,
-                      delay: 0.24 + idx * 0.03,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    className={`group relative w-full text-left rounded-2xl glass-card hover:border-[#E9BD68]/55 px-4 py-4 sm:px-5 sm:py-4.5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-16px_rgba(233,189,104,0.2)] flex items-center justify-between gap-3.5 overflow-hidden min-h-[88px] ${
-                      isLastOdd ? 'sm:col-span-2' : ''
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-[#E9BD68] via-[#00D9FF] to-[#8957F5] scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"
-                    />
-
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-[#E9BD68]/12 group-hover:bg-[#E9BD68] border border-[#E9BD68]/35 group-hover:border-[#E9BD68] flex items-center justify-center shrink-0 transition-colors duration-200">
-                        <SectionIcon
-                          className="w-5 h-5 text-[#E9BD68] group-hover:text-[#031126] transition-colors duration-200"
-                          strokeWidth={1.8}
-                          aria-hidden="true"
-                        />
-                      </div>
-
-                      <div className="min-w-0">
-                        <h3 className="text-sm sm:text-[15px] font-bold text-[#F4F7FF] group-hover:text-[#FFE3A1] transition-colors leading-snug">
-                          <span className="font-mono-num text-xs font-semibold text-[#E9BD68] mr-2">
-                            {String(section.id).padStart(2, '0')}
-                          </span>
-                          {getTitle(section.id, section.title)}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-1">
-                          <span className="text-[#B8C9E2] line-clamp-1">
-                            {getDescriptor(section.id)}
-                          </span>
-                          {total > 0 && (
-                            <>
-                              <span className="text-[#00D9FF]/45" aria-hidden="true">
-                                ·
-                              </span>
-                              <span className="font-mono-num font-semibold text-[#00D9FF] whitespace-nowrap">
-                                {materialsText}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span className="w-8 h-8 rounded-xl bg-[#071D3B]/90 border border-[#E9BD68]/25 group-hover:bg-[#E9BD68] group-hover:border-[#E9BD68] text-[#B8C9E2] group-hover:text-[#031126] flex items-center justify-center shrink-0 transition-all duration-200">
-                      <ArrowUpRight
-                        className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {/* Luminous Calligraphic Flourish */}
         <div className="mt-12 flex flex-col items-center gap-3 text-center">

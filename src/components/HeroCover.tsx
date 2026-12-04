@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
-  BookOpen,
   FileText,
   GraduationCap,
+  Play,
   QrCode,
   Star,
   Users,
@@ -15,22 +15,29 @@ import {
   PORTFOLIO_SECTIONS,
 } from '../data/portfolioData';
 import { BUILTIN_MEDIA_ITEMS, CONCLUSION_CONTENT } from '../data/sectionContentData';
+import { DEFAULT_DESIGN_SETTINGS, SiteDesignSettings } from '../lib/designSettings';
 import { AppLang, SECTION_COPY_KK, UI_TEXT } from '../lib/i18n';
 import { AnimatedCounter } from './AnimatedCounter';
 import { CuratorPortrait } from './CuratorPortrait';
+import { HolographicGlobe3D } from './HolographicGlobe3D';
+import { TeacherVideoModal } from './TeacherVideoModal';
 
 interface HeroCoverProps {
   profile: CuratorProfileData;
   customPhotoBlob: Blob | null;
+  curatorVideoBlob: Blob | null;
   ready: boolean;
   lang: AppLang;
+  design?: SiteDesignSettings;
   totalMaterials: number;
   totalAwardsCount: number;
   countsBySection?: Record<number, number>;
+  isEditMode?: boolean;
   onGoToContents: () => void;
   onSelectSection: (id: number) => void;
   onOpenAbout: () => void;
   onOpenQr: () => void;
+  onSaveCuratorVideo: (blob: Blob | null) => Promise<void>;
 }
 
 function parseLeadingInt(raw: string, fallback: number): { num: number; unit: string } {
@@ -42,20 +49,44 @@ function parseLeadingInt(raw: string, fallback: number): { num: number; unit: st
 export function HeroCover({
   profile,
   customPhotoBlob,
+  curatorVideoBlob,
   ready,
   lang,
+  design = DEFAULT_DESIGN_SETTINGS,
   totalMaterials,
   countsBySection = {},
+  isEditMode,
   onGoToContents,
   onSelectSection,
   onOpenAbout,
   onOpenQr,
+  onSaveCuratorVideo,
 }: HeroCoverProps) {
   const t = UI_TEXT[lang];
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const shown = window.sessionStorage.getItem('portfolio_video_modal_shown');
+      if (!shown) {
+        window.sessionStorage.setItem('portfolio_video_modal_shown', '1');
+        const timer = window.setTimeout(() => {
+          setIsVideoModalOpen(true);
+        }, 900);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {}
+  }, []);
+
   const displayContestTitle =
     lang === 'kk' && profile.contestTitle === DEFAULT_CURATOR_PROFILE.contestTitle
       ? t.coverContestDefault
       : profile.contestTitle;
+
+  const displayCoverHeading = design.customCoverHeading.trim() || t.coverHeading;
+  const displayRoleSubtitle =
+    design.customRoleSubtitle.trim() ||
+    (lang === 'kk' ? 'Арнайы пәндер оқытушысы' : 'Преподаватель специальных дисциплин');
 
   const customPhotoUrl = useMemo(() => {
     if (!customPhotoBlob) return null;
@@ -110,9 +141,6 @@ export function HeroCover({
     },
   ];
 
-  const topDockSections = PORTFOLIO_SECTIONS.slice(0, 8);
-  const bottomDockSections = PORTFOLIO_SECTIONS.slice(8, 15);
-
   const getShortTitle = (id: number, fallback: string) =>
     lang === 'kk' && SECTION_COPY_KK[id] ? SECTION_COPY_KK[id].shortTitle : fallback;
 
@@ -120,181 +148,294 @@ export function HeroCover({
     lang === 'kk' && SECTION_COPY_KK[id] ? SECTION_COPY_KK[id].title : fallback;
 
   const creedText =
-    lang === 'kk'
+    design.customCreedQuote.trim() ||
+    (lang === 'kk'
       ? 'Мен үшін куратор болу — әрбір студентке тәлімгер, дос және сенімді тірек болу.'
-      : CONCLUSION_CONTENT.creed;
+      : CONCLUSION_CONTENT.creed);
+
+  const sideCount = (design.showPortrait ? 1 : 0) + (design.showKpiCard ? 1 : 0);
+  const centerColSpanClass =
+    sideCount === 2
+      ? 'lg:col-span-6 text-center lg:text-left'
+      : sideCount === 1
+      ? 'lg:col-span-9 text-center lg:text-left'
+      : 'lg:col-span-12 text-center flex flex-col items-center';
+
+  const isCenteredHero = !design.showPortrait && !design.showKpiCard;
+  const dockGlassAlpha = Math.max(0.38, Math.min(0.92, design.glassOpacity / 100));
+
+  const portraitNode = design.showPortrait ? (
+    <div className="lg:col-span-3 flex justify-center lg:justify-start lg:pl-4 relative z-10">
+      <div className="w-full max-w-[220px] sm:max-w-[250px] lg:max-w-[260px] xl:max-w-[300px] flex flex-col gap-2.5">
+        <CuratorPortrait
+          variant="editorial"
+          frameStyle={design.portraitFrame}
+          ready={ready}
+          customPhotoUrl={customPhotoUrl}
+          curatorName={profile.fullName}
+          groupName={profile.groupName}
+          showCaption={false}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const kpiNode = design.showKpiCard ? (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+      transition={{ duration: 0.48, delay: 0.24 }}
+      className="lg:col-span-3 relative z-10 flex justify-center lg:justify-start"
+    >
+      <div
+        style={{
+          borderRadius: 'var(--design-card-radius, 18px)',
+          backgroundColor: `rgba(var(--design-canvas-rgb), ${dockGlassAlpha})`,
+          borderColor: 'rgba(var(--design-primary-rgb), 0.42)',
+          boxShadow:
+            '0 20px 50px -14px rgba(2,6,20,0.82), 0 0 28px -8px rgba(var(--design-primary-rgb), calc(0.28 * var(--design-glow-factor, 1))), inset 0 1px 0 rgba(255,255,255,0.22)',
+        }}
+        className="relative w-full max-w-[320px] lg:max-w-[238px] backdrop-blur-xl border px-4 py-3.5 sm:px-4.5 sm:py-4 grid grid-cols-2 lg:grid-cols-1 gap-3"
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-4 top-0 h-[1.5px]"
+          style={{
+            background: `linear-gradient(to right, ${design.accentPrimary}, ${design.accentSecondary}, transparent)`,
+          }}
+        />
+        {verticalStats.map((stat, idx) => {
+          const Icon = stat.icon;
+          const isViolet = idx === 2;
+          return (
+            <div key={stat.id} className="flex items-center gap-3 min-w-0">
+              <Icon
+                className="w-6 h-6 shrink-0"
+                style={{
+                  color: isViolet ? design.accentSecondary : design.accentPrimary,
+                  filter: isViolet
+                    ? 'drop-shadow(0 0 10px rgba(var(--design-secondary-rgb), 0.7))'
+                    : 'drop-shadow(0 0 10px rgba(var(--design-primary-rgb), 0.65))',
+                }}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="font-mono-num text-xl xl:text-2xl font-extrabold text-[#FFFFFF] tracking-tight leading-none flex items-baseline gap-1">
+                  <AnimatedCounter value={stat.value} />
+                  {stat.unit && <span className="text-xs font-semibold text-[#B9CDE8]">{stat.unit}</span>}
+                </div>
+                <div className="text-[11px] xl:text-[12px] text-[#B9CDE8] mt-0.5 truncate">
+                  {stat.label}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </motion.div>
+  ) : null;
+
+
+
+  const renderDockCard = (
+    section: (typeof PORTFOLIO_SECTIONS)[number],
+    isViolet: boolean,
+    extraClass = ''
+  ) => {
+    const Icon = section.icon;
+    const totalCount =
+      (countsBySection[section.id] || 0) + (builtInCountBySection[section.id] || 0);
+    const fullTitle = getFullTitle(section.id, section.title);
+    const shortTitle = getShortTitle(section.id, section.shortTitle);
+    const accentColorVar = isViolet
+      ? 'var(--design-secondary-rgb)'
+      : 'var(--design-primary-rgb)';
+    const accentHex = isViolet ? design.accentSecondary : design.accentPrimary;
+
+    return (
+      <button
+        key={section.id}
+        type="button"
+        onClick={() => onSelectSection(section.id)}
+        title={`${String(section.id).padStart(2, '0')}. ${fullTitle}${
+          totalCount > 0 ? ` (${totalCount})` : ''
+        }`}
+        aria-label={`Раздел ${section.id}: ${fullTitle}`}
+        style={{
+          borderRadius: 'var(--design-card-radius, 18px)',
+          borderColor: `rgba(${accentColorVar}, 0.38)`,
+          background: `linear-gradient(180deg, rgba(${accentColorVar}, 0.14) 0%, rgba(var(--design-canvas-rgb), ${Math.min(
+            0.92,
+            dockGlassAlpha + 0.16
+          )}) 100%)`,
+        }}
+        className={`group relative overflow-hidden border px-2 py-2.5 xl:py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[76px] xl:min-h-[86px] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 ${extraClass}`}
+      >
+        {/* Soft bottom inner glow matching reference cards */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-10 opacity-45 group-hover:opacity-85 transition-opacity"
+          style={{
+            background: `linear-gradient(to top, rgba(${accentColorVar}, 0.32), transparent)`,
+          }}
+        />
+        {/* Top edge rim highlight */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px]"
+          style={{
+            background: `linear-gradient(to right, transparent, ${accentHex}, transparent)`,
+            opacity: 0.72,
+          }}
+        />
+
+        <span className="absolute top-1.5 left-2 font-mono-num text-[9.5px] font-medium text-[#7DD3FC]/70 group-hover:text-[#FFFFFF] transition-colors">
+          {String(section.id).padStart(2, '0')}
+        </span>
+
+        <Icon
+          className="relative z-10 w-5.5 h-5.5 xl:w-6 xl:h-6 transition-transform duration-200 group-hover:scale-110"
+          style={{
+            color: isViolet ? '#F3E8FF' : '#E0F2FE',
+            filter: `drop-shadow(0 0 8px rgba(${accentColorVar}, 0.55))`,
+          }}
+          strokeWidth={1.6}
+          aria-hidden="true"
+        />
+
+        <span className="relative z-10 text-[10.5px] xl:text-[11.5px] font-medium text-[#F8FAFF] leading-tight line-clamp-2">
+          {shortTitle}
+        </span>
+
+        <span
+          aria-hidden="true"
+          className="relative z-10 w-4 group-hover:w-7 h-[2px] rounded-full transition-all opacity-55 group-hover:opacity-100"
+          style={{
+            background: `linear-gradient(to right, ${design.accentPrimary}, ${design.accentSecondary})`,
+          }}
+        />
+      </button>
+    );
+  };
 
   return (
     <section
       aria-labelledby="cover-heading"
-      className="relative min-h-[calc(100dvh-4rem)] flex flex-col justify-center overflow-hidden py-5 sm:py-8 lg:py-10"
+      className="relative lg:min-h-[calc(100dvh-6.25rem)] flex flex-col justify-center overflow-hidden py-3 sm:py-4 lg:py-2.5"
     >
-      {/* Left & Right Corner Geometric Crystal Accents (Matching Reference Corners) */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 180 180"
-        fill="none"
-        className="pointer-events-none hidden md:block absolute top-0 left-0 w-40 h-40 opacity-50"
-      >
-        <polygon points="0,0 110,0 44,86 0,68" fill="url(#cornerCrystalL)" />
-        <polygon points="44,86 110,0 135,54" stroke="#00D9FF" strokeOpacity="0.4" strokeWidth="1" fill="rgba(0,217,255,0.06)" />
-        <defs>
-          <linearGradient id="cornerCrystalL" x1="0" y1="0" x2="110" y2="86" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#00D9FF" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#8957F5" stopOpacity="0.06" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 220 200"
-        fill="none"
-        className="pointer-events-none hidden md:block absolute bottom-0 right-0 w-52 h-48 opacity-45"
-      >
-        <polygon points="220,200 100,200 164,108 220,132" fill="url(#cornerCrystalR)" />
-        <polygon points="164,108 100,200 72,156" stroke="#8957F5" strokeOpacity="0.45" strokeWidth="1" fill="rgba(137,87,245,0.08)" />
-        <defs>
-          <linearGradient id="cornerCrystalR" x1="220" y1="200" x2="100" y2="108" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#8957F5" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#00D9FF" stopOpacity="0.08" />
-          </linearGradient>
-        </defs>
-      </svg>
-
-      <div className="relative max-w-[1260px] w-full mx-auto px-4 sm:px-6 lg:px-8">
-        {/* ================= UPPER HERO: PORTRAIT (L) + TITLE/RIBBON (C) + KPI CARD & GLOBE/LAPTOP (R) ================= */}
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-5 items-center pb-4 lg:pb-6">
-          {/* Holographic Wireframe Globe + Glowing </> Laptop & Books Scene on Far Right (Behind KPI Card Edge) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none hidden lg:block absolute -top-6 right-0 w-[330px] h-[350px] z-0"
-          >
-            {/* Radial Cyan & Purple Backlight */}
+      <div className="relative max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-10">
+        {/* ================= UPPER HERO: PORTRAIT (L) + TITLE & SKEWED RIBBON (C) + KPI CARD & GLOBE/LAPTOP (R) ================= */}
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-6 items-center pb-4 lg:pb-5">
+          {/* Interactive 3D Holographic Globe */}
+          {design.showHologramScene && (
             <div
-              className="absolute top-2 right-2 w-60 h-60 rounded-full blur-2xl opacity-55"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(0,217,255,0.34) 0%, rgba(137,87,245,0.22) 55%, transparent 78%)',
-              }}
-            />
-            <svg viewBox="0 0 340 360" fill="none" className="w-full h-full">
-              <defs>
-                <linearGradient id="refGlobeGrad" x1="120" y1="10" x2="320" y2="210" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#00D9FF" stopOpacity="0.9" />
-                  <stop offset="55%" stopColor="#3478F6" stopOpacity="0.65" />
-                  <stop offset="100%" stopColor="#8957F5" stopOpacity="0.85" />
-                </linearGradient>
-                <linearGradient id="refLaptopScreen" x1="170" y1="185" x2="305" y2="285" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#0B2E62" stopOpacity="0.92" />
-                  <stop offset="100%" stopColor="#1B2A6B" stopOpacity="0.88" />
-                </linearGradient>
-                <linearGradient id="refLaptopGlow" x1="160" y1="185" x2="315" y2="285" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#00D9FF" />
-                  <stop offset="50%" stopColor="#8957F5" />
-                  <stop offset="100%" stopColor="#E9BD68" />
-                </linearGradient>
-              </defs>
-
-              {/* Wireframe Tech Globe */}
-              <g opacity="0.88">
-                <circle cx="236" cy="96" r="84" stroke="url(#refGlobeGrad)" strokeWidth="1.2" strokeDasharray="3 3" />
-                <circle cx="236" cy="96" r="70" stroke="#00D9FF" strokeOpacity="0.28" strokeWidth="0.9" />
-                <ellipse cx="236" cy="96" rx="34" ry="84" stroke="#00D9FF" strokeOpacity="0.52" strokeWidth="1" />
-                <ellipse cx="236" cy="96" rx="60" ry="84" stroke="#8957F5" strokeOpacity="0.4" strokeWidth="0.9" />
-                <ellipse cx="236" cy="96" rx="84" ry="26" stroke="#00D9FF" strokeOpacity="0.55" strokeWidth="1" />
-                <ellipse cx="236" cy="64" rx="74" ry="18" stroke="#00D9FF" strokeOpacity="0.32" strokeWidth="0.8" />
-                <ellipse cx="236" cy="128" rx="74" ry="18" stroke="#8957F5" strokeOpacity="0.32" strokeWidth="0.8" />
-                {/* Glowing Constellation Nodes on Globe */}
-                <circle cx="202" cy="64" r="3" fill="#00D9FF" />
-                <circle cx="272" cy="80" r="3" fill="#FFE3A1" />
-                <circle cx="246" cy="126" r="2.8" fill="#00D9FF" />
-                <circle cx="176" cy="108" r="2.5" fill="#B9A4FF" />
-                <circle cx="294" cy="116" r="2.5" fill="#00D9FF" />
-                <path d="M202 64 L272 80 L246 126 L176 108 Z" stroke="#00D9FF" strokeOpacity="0.35" strokeWidth="0.9" />
-              </g>
-
-              {/* Glowing Holographic Laptop with </> Screen + Stacked Books */}
-              <g transform="translate(10, 12)">
-                {/* Books Stack */}
-                <rect x="208" y="294" width="112" height="12" rx="3" fill="#0A2348" stroke="#00D9FF" strokeOpacity="0.45" strokeWidth="1" />
-                <rect x="218" y="281" width="96" height="12" rx="3" fill="#102D52" stroke="#8957F5" strokeOpacity="0.5" strokeWidth="1" />
-                {/* Laptop Screen */}
-                <path
-                  d="M178 192 L292 178 C298 177.2 302 181 302 187 V264 L182 276 C177 276.5 174 273 174 268 V199 C174 195 175.5 192.3 178 192 Z"
-                  fill="url(#refLaptopScreen)"
-                  stroke="url(#refLaptopGlow)"
-                  strokeWidth="1.8"
-                />
-                {/* Screen </> Emblem */}
-                <path
-                  d="M220 218 L204 229 L220 240 M256 215 L272 225 L256 237 M242 212 L233 243"
-                  stroke="#00D9FF"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                {/* Laptop Keyboard Deck */}
-                <path
-                  d="M182 276 L302 264 L322 280 L196 293 Z"
-                  fill="#0D2852"
-                  stroke="#00D9FF"
-                  strokeOpacity="0.65"
-                  strokeWidth="1.3"
-                />
-              </g>
-            </svg>
-          </div>
-
-          {/* Column 1: Curator Portrait on Left */}
-          <div className="lg:col-span-3 flex justify-center lg:justify-start relative z-10">
-            <div className="w-full max-w-[235px] sm:max-w-[260px] lg:max-w-[272px]">
-              <CuratorPortrait
-                variant="editorial"
-                ready={ready}
-                customPhotoUrl={customPhotoUrl}
-                curatorName={profile.fullName}
-                groupName={profile.groupName}
-                showCaption={false}
+              aria-hidden="true"
+              className="pointer-events-auto hidden lg:block absolute -top-14 -right-10 w-[440px] h-[400px] z-10"
+            >
+              <HolographicGlobe3D
+                accentPrimary={design.accentPrimary}
+                accentSecondary={design.accentSecondary}
+                glowIntensity={design.glowIntensity}
+                className="w-full h-full"
               />
             </div>
-          </div>
+          )}
 
-          {/* Column 2: Center Hero Typography + Circuit Trace + Angled Glowing Ribbon + Action Buttons */}
-          <div className="lg:col-span-6 relative z-10 text-center lg:text-left px-1 sm:px-3">
-            {/* Micro Circuit Trace Lines above & left of ПОРТФОЛИО (matching reference) */}
+          {/* Left Side Elements */}
+          {design.portraitSide === 'left' && portraitNode}
+          {design.kpiPosition === 'left' && kpiNode}
+
+          {/* Center Hero Typography + Angled Circuit Trace + Skewed Ribbon + Buttons */}
+          <div className={`${centerColSpanClass} relative z-10 px-1 sm:px-3`}>
+            {/* Organization Name above ПОРТФОЛИО */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+              transition={{ duration: 0.4, delay: 0.02 }}
+              className={`mb-2 sm:mb-2.5 flex items-center gap-2.5 ${
+                isCenteredHero ? 'justify-center' : 'justify-center lg:justify-start'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="w-10 sm:w-16 h-px"
+                style={{
+                  background: `linear-gradient(to right, transparent, ${design.accentSecondary || '#E9BD68'})`,
+                }}
+              />
+              <span className="font-display font-semibold uppercase text-xs sm:text-[14px] tracking-[0.2em] text-[#FDE68A] drop-shadow-[0_2px_10px_rgba(233,189,104,0.45)]">
+                {lang === 'kk'
+                  ? 'ЖАМБЫЛ ПОЛИТЕХНИКАЛЫҚ ЖОҒАРЫ КОЛЛЕДЖІ'
+                  : 'ЖАМБЫЛСКИЙ ПОЛИТЕХНИЧЕСКИЙ ВЫСШИЙ КОЛЛЕДЖ'}
+              </span>
+              <span
+                aria-hidden="true"
+                className="w-10 sm:w-16 h-px"
+                style={{
+                  background: `linear-gradient(to left, transparent, ${design.accentSecondary || '#E9BD68'})`,
+                }}
+              />
+            </motion.div>
+
+            {/* Circuit Board Trace wrapping top-left of ПОРТФОЛИО */}
             <svg
               aria-hidden="true"
-              viewBox="0 0 360 36"
+              viewBox="0 0 360 32"
               fill="none"
-              className="pointer-events-none hidden sm:block w-72 h-8 mx-auto lg:mx-0 mb-1"
+              className={`pointer-events-none hidden sm:block w-72 h-7 mb-0.5 ${
+                isCenteredHero ? 'mx-auto' : 'mx-auto lg:mx-0'
+              }`}
             >
-              <path d="M12 28 H96 L114 10 H245" stroke="#00D9FF" strokeOpacity="0.65" strokeWidth="1.2" />
-              <path d="M40 16 H84 L96 4 H176" stroke="#8957F5" strokeOpacity="0.55" strokeWidth="1" />
-              <circle cx="12" cy="28" r="2.5" fill="#00D9FF" />
-              <circle cx="245" cy="10" r="2.5" fill="#E9BD68" />
-              <circle cx="176" cy="4" r="2" fill="#B9A4FF" />
+              <path
+                d="M6 30 L26 10 H148 L158 18 H240"
+                stroke={design.accentPrimary}
+                strokeOpacity="0.78"
+                strokeWidth="1.25"
+              />
+              <path
+                d="M42 20 H112 L124 8 H198"
+                stroke={design.accentSecondary}
+                strokeOpacity="0.65"
+                strokeWidth="1"
+              />
+              <circle cx="6" cy="30" r="2.2" fill={design.accentPrimary} />
+              <circle cx="198" cy="8" r="2.4" fill="#E0F2FE" />
+              <circle cx="240" cy="18" r="2.4" fill={design.accentSecondary} />
             </svg>
 
             <motion.h1
               id="cover-heading"
-              initial={{ opacity: 0, y: 14 }}
-              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
-              transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="font-sans font-extrabold uppercase tracking-[0.04em] text-[36px] sm:text-5xl xl:text-[58px] leading-[1.02] text-[#F4F7FF] drop-shadow-[0_4px_26px_rgba(0,217,255,0.28)]"
-            >
-              {t.coverHeading}
-            </motion.h1>
-
-            {/* Skewed Glowing Cyan-to-Purple Banner for Contest Subtitle */}
-            <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-              transition={{ duration: 0.5, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-2.5 sm:mt-3 flex justify-center lg:justify-start"
+              transition={{ duration: 0.48, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+              style={{
+                textShadow:
+                  '0 4px 28px rgba(var(--design-primary-rgb), calc(0.38 * var(--design-glow-factor, 1)))',
+              }}
+              className="font-design-heading font-extrabold uppercase tracking-[0.04em] text-[34px] sm:text-5xl xl:text-[60px] leading-[0.98] text-[#FFFFFF]"
             >
-              <div className="relative inline-block -skew-x-12 px-6 sm:px-8 py-2 sm:py-2.5 rounded-lg bg-gradient-to-r from-[#00D9FF]/85 via-[#2563EB]/90 to-[#8957F5]/88 border border-[#9BEFFF]/60 shadow-[0_8px_32px_-4px_rgba(0,217,255,0.52),0_0_24px_-6px_rgba(137,87,245,0.6)]">
-                <p className="skew-x-12 font-display italic text-lg sm:text-2xl xl:text-[28px] font-semibold text-[#F4F7FF] tracking-wide leading-tight drop-shadow-[0_2px_8px_rgba(3,17,38,0.45)]">
+              {displayCoverHeading}
+            </motion.h1>
+
+            {/* Skewed Luminous Theme Banner */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: 0.48, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              className={`mt-2.5 sm:mt-3 flex ${
+                isCenteredHero ? 'justify-center' : 'justify-center lg:justify-start'
+              }`}
+            >
+              <div
+                className="relative inline-block -skew-x-12 px-6 sm:px-9 py-1.5 sm:py-2.5 rounded-lg border border-white/45"
+                style={{
+                  background: `linear-gradient(95deg, ${design.accentPrimary} 0%, #2563EB 52%, ${design.accentSecondary} 100%)`,
+                  boxShadow:
+                    '0 8px 32px -2px rgba(var(--design-primary-rgb), calc(0.55 * var(--design-glow-factor, 1))), 0 0 26px -4px rgba(var(--design-secondary-rgb), calc(0.68 * var(--design-glow-factor, 1))), inset 0 1px 0 rgba(255,255,255,0.45)',
+                }}
+              >
+                <p className="skew-x-12 font-display italic text-lg sm:text-2xl xl:text-[28px] font-semibold text-[#FFFFFF] tracking-wide leading-tight drop-shadow-[0_2px_10px_rgba(4,11,30,0.48)]">
                   {displayContestTitle}
                 </p>
               </div>
@@ -304,260 +445,186 @@ export function HeroCover({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-              transition={{ duration: 0.45, delay: 0.24 }}
-              className="mt-5 sm:mt-6"
+              transition={{ duration: 0.45, delay: 0.2 }}
+              className="mt-3.5 sm:mt-4"
             >
-              <div className="text-lg sm:text-xl xl:text-[22px] font-bold text-[#F4F7FF] tracking-tight">
+              <div className="text-2xl sm:text-3xl xl:text-[34px] font-bold text-[#FFFFFF] tracking-tight leading-snug">
                 {profile.fullName}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-1 text-xs sm:text-sm text-[#B8C9E2]">
-                <span>
-                  {lang === 'kk' ? 'Ақпараттық пәндер оқытушысы' : 'Преподаватель информатики'}
-                </span>
-                <span aria-hidden="true" className="text-[#00D9FF]/65 font-light">
+              <div
+                className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-base sm:text-lg xl:text-[21px] text-[#C7DAFA] ${
+                  isCenteredHero ? 'justify-center' : 'justify-center lg:justify-start'
+                }`}
+              >
+                <span>{displayRoleSubtitle}</span>
+                <span aria-hidden="true" style={{ color: design.accentPrimary }} className="opacity-75 font-light">
                   |
                 </span>
-                <span className="text-[#F4F7FF]/95 font-medium">
+                <span className="text-[#F8FAFF] font-medium">
                   {lang === 'kk'
                     ? `${profile.groupName} тобының кураторы`
                     : `Куратор группы ${profile.groupName}`}
                 </span>
               </div>
+
+              {/* Thin luminous horizontal circuit accent beneath subtitle */}
+              <div
+                aria-hidden="true"
+                className={`mt-2.5 flex items-center ${
+                  isCenteredHero ? 'justify-center' : 'justify-center lg:justify-start'
+                }`}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{
+                    backgroundColor: design.accentPrimary,
+                    boxShadow: `0 0 8px ${design.accentPrimary}`,
+                  }}
+                />
+                <span
+                  className="w-40 sm:w-56 h-[1.5px]"
+                  style={{
+                    background: `linear-gradient(to right, ${design.accentPrimary}, ${design.accentSecondary}, transparent)`,
+                  }}
+                />
+              </div>
             </motion.div>
 
-            {/* Sleek Action Buttons (Preserving All Existing Cover Controls) */}
+            {/* Sleek Action Buttons (3 buttons: Video, Contents, QR) */}
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-              transition={{ duration: 0.45, delay: 0.3 }}
-              className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2.5"
+              transition={{ duration: 0.45, delay: 0.26 }}
+              className={`mt-4 sm:mt-5 flex flex-wrap items-center gap-3 ${
+                isCenteredHero ? 'justify-center' : 'justify-center lg:justify-start'
+              }`}
             >
+              <button
+                type="button"
+                onClick={() => setIsVideoModalOpen(true)}
+                aria-label="Видеовизитка педагога"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-full btn-tech-primary text-sm sm:text-base font-semibold min-h-[42px] sm:min-h-[44px] group whitespace-nowrap shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+              >
+                <div className="w-5 h-5 rounded-full bg-[#22D3EE]/25 border border-[#22D3EE]/70 flex items-center justify-center text-[#22D3EE] group-hover:scale-110 transition-transform animate-pulse">
+                  <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
+                </div>
+                <span>{lang === 'kk' ? 'Видеовизитка педагога' : 'Видеовизитка педагога'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={onGoToContents}
                 aria-label={`${t.openContents} — перейти ко всем разделам портфолио`}
-                className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-full btn-tech-primary text-xs sm:text-sm font-semibold min-h-[42px] group whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-full btn-tech-glass text-sm sm:text-base font-semibold min-h-[42px] sm:min-h-[44px] group whitespace-nowrap text-[#E0F2FE]"
               >
                 <span>{t.openContents}</span>
                 <ArrowRight
-                  className="w-4 h-4 text-[#FFE3A1] transition-transform duration-200 group-hover:translate-x-0.5"
+                  className="w-4 h-4 text-[#00D9FF] transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </button>
 
               <button
                 type="button"
-                onClick={onOpenAbout}
-                aria-label={`Перейти в раздел 1: ${t.navAbout}`}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full btn-tech-glass text-xs sm:text-sm font-semibold min-h-[42px] whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
-                <span>{t.navAbout}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={onOpenQr}
                 aria-label={`Открыть ${t.qrCode} для быстрого доступа к сайту`}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full btn-tech-glass text-xs sm:text-sm font-semibold min-h-[42px] whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-full btn-tech-glass text-sm sm:text-base font-semibold min-h-[42px] sm:min-h-[44px] whitespace-nowrap text-[#E0F2FE]"
               >
-                <QrCode className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
+                <QrCode
+                  className="w-4 h-4"
+                  style={{ color: design.accentSecondary }}
+                  aria-hidden="true"
+                />
                 <span>{t.qrCode}</span>
               </button>
             </motion.div>
           </div>
 
-          {/* Column 3: Vertical Frosted Glass KPI Panel (16 лет / 4 года / 15 разделов / Реальные материалы) */}
+          {/* Right Side Elements */}
+          {design.portraitSide === 'right' && portraitNode}
+          {design.kpiPosition === 'right' && kpiNode}
+        </div>
+
+            {/* ================= LOWER FROSTED GLASS DOCK: ALL 10 SECTIONS ================= */}
+        {design.showSectionsDock && (
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
-            transition={{ duration: 0.5, delay: 0.28 }}
-            className="lg:col-span-3 relative z-10 flex justify-center lg:justify-start"
+            transition={{ duration: 0.5, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              borderRadius: 'calc(var(--design-card-radius, 18px) + 4px)',
+              backgroundColor: `rgba(var(--design-canvas-rgb), ${dockGlassAlpha})`,
+              borderColor: 'rgba(var(--design-primary-rgb), 0.36)',
+              boxShadow:
+                '0 26px 68px -14px rgba(2,6,20,0.88), 0 0 38px -12px rgba(var(--design-primary-rgb), calc(0.28 * var(--design-glow-factor, 1))), inset 0 1px 0 rgba(255,255,255,0.22)',
+            }}
+            className="relative z-10 mt-1.5 backdrop-blur-2xl border p-3 sm:p-3.5 lg:p-4"
           >
-            <div className="relative w-full max-w-[320px] lg:max-w-[238px] rounded-[22px] bg-[#061A3A]/72 backdrop-blur-xl border border-[#00D9FF]/38 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.78),0_0_28px_-8px_rgba(0,217,255,0.28),inset_0_1px_0_rgba(244,247,255,0.16)] p-4 sm:p-5 grid grid-cols-2 lg:grid-cols-1 gap-3.5 sm:gap-4">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-4 top-0 h-[1.5px] bg-gradient-to-r from-[#00D9FF]/80 via-[#8957F5]/50 to-transparent"
-              />
-              {verticalStats.map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.id} className="flex items-center gap-3 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-[#00D9FF]/12 border border-[#00D9FF]/30 text-[#00D9FF] flex items-center justify-center shrink-0 shadow-[0_0_14px_rgba(0,217,255,0.18)]">
-                      <Icon className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-1 leading-none">
-                        <span className="font-mono-num text-xl sm:text-[22px] font-bold text-[#F4F7FF]">
-                          <AnimatedCounter value={stat.value} />
-                        </span>
-                        {stat.unit && (
-                          <span className="text-xs font-semibold text-[#F4F7FF]/90">
-                            {stat.unit}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[#B8C9E2] leading-tight mt-0.5 truncate">
-                        {stat.label}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            {/* Top & Bottom Dock Luminous Hairlines */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-12 top-0 h-[1.5px]"
+              style={{
+                background: `linear-gradient(to right, transparent, ${design.accentPrimary}, transparent)`,
+              }}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-16 bottom-0 h-[1.5px]"
+              style={{
+                background: `linear-gradient(to right, transparent, ${design.accentSecondary}, transparent)`,
+              }}
+            />
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2.5 sm:gap-3">
+              {PORTFOLIO_SECTIONS.map((section, idx) =>
+                renderDockCard(
+                  section,
+                  idx === 0 || idx === 3 || idx === 6 || idx === 9
+                )
+              )}
             </div>
           </motion.div>
-        </div>
-
-        {/* ================= LOWER FROSTED GLASS DOCK: ALL 15 SECTIONS (8 TOP + 7 BOTTOM) ================= */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
-          transition={{ duration: 0.55, delay: 0.34, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 mt-2 rounded-[24px] sm:rounded-[30px] bg-[#051836]/74 backdrop-blur-2xl border border-[#00D9FF]/32 p-3.5 sm:p-5 lg:p-6 shadow-[0_26px_70px_-16px_rgba(0,0,0,0.84),0_0_38px_-14px_rgba(0,217,255,0.24),inset_0_1px_0_rgba(0,217,255,0.24)]"
-        >
-          {/* Top & Bottom Dock Neon Hairlines */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00D9FF]/80 to-transparent"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-16 bottom-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#8957F5]/65 to-transparent"
-          />
-
-          {/* Row 1: Sections 01–08 */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-            {topDockSections.map((section, idx) => {
-              const Icon = section.icon;
-              const isPurple = idx % 2 === 1;
-              const totalCount =
-                (countsBySection[section.id] || 0) + (builtInCountBySection[section.id] || 0);
-              const fullTitle = getFullTitle(section.id, section.title);
-              const shortTitle = getShortTitle(section.id, section.shortTitle);
-
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() => onSelectSection(section.id)}
-                  title={`${String(section.id).padStart(2, '0')}. ${fullTitle}${
-                    totalCount > 0 ? ` (${totalCount})` : ''
-                  }`}
-                  aria-label={`Раздел ${section.id}: ${fullTitle}`}
-                  className="group relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#0E2F5E]/72 to-[#061836]/88 border border-[#00D9FF]/24 hover:border-[#00D9FF]/80 px-2.5 py-3.5 sm:py-4 flex flex-col items-center justify-center text-center gap-2 min-h-[104px] sm:min-h-[112px] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_-10px_rgba(0,217,255,0.42)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-x-3 top-0 h-[1.5px] bg-gradient-to-r ${
-                      isPurple
-                        ? 'from-transparent via-[#B9A4FF]/75 to-transparent'
-                        : 'from-transparent via-[#00D9FF]/85 to-transparent'
-                    }`}
-                  />
-                  <span className="absolute top-2 left-2.5 font-mono-num text-[10px] font-semibold text-[#E9BD68]/75 group-hover:text-[#FFE3A1] transition-colors">
-                    {String(section.id).padStart(2, '0')}
-                  </span>
-
-                  <Icon
-                    className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-200 group-hover:scale-110 ${
-                      isPurple
-                        ? 'text-[#C9B8FF] group-hover:text-[#F4F7FF]'
-                        : 'text-[#8BE8FF] group-hover:text-[#00D9FF]'
-                    }`}
-                    strokeWidth={1.6}
-                    aria-hidden="true"
-                  />
-
-                  <span className="text-[11px] sm:text-xs font-medium text-[#F4F7FF]/95 group-hover:text-[#F4F7FF] leading-tight line-clamp-2">
-                    {shortTitle}
-                  </span>
-
-                  <span
-                    aria-hidden="true"
-                    className="w-5 group-hover:w-8 h-[2px] rounded-full bg-gradient-to-r from-[#00D9FF] to-[#E9BD68] opacity-35 group-hover:opacity-100 transition-all"
-                  />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Row 2: Sections 09–15 Centered Underneath */}
-          <div className="mt-2.5 sm:mt-3 flex flex-wrap justify-center gap-2.5 sm:gap-3">
-            {bottomDockSections.map((section, idx) => {
-              const Icon = section.icon;
-              const isPurple = idx % 2 === 0;
-              const totalCount =
-                (countsBySection[section.id] || 0) + (builtInCountBySection[section.id] || 0);
-              const fullTitle = getFullTitle(section.id, section.title);
-              const shortTitle = getShortTitle(section.id, section.shortTitle);
-
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() => onSelectSection(section.id)}
-                  title={`${String(section.id).padStart(2, '0')}. ${fullTitle}${
-                    totalCount > 0 ? ` (${totalCount})` : ''
-                  }`}
-                  aria-label={`Раздел ${section.id}: ${fullTitle}`}
-                  className="group relative overflow-hidden w-[calc(50%-0.3125rem)] sm:w-[calc(25%-0.5625rem)] lg:w-[calc((100%-5.25rem)/8)] rounded-2xl bg-gradient-to-b from-[#0E2F5E]/72 to-[#061836]/88 border border-[#00D9FF]/24 hover:border-[#00D9FF]/80 px-2.5 py-3.5 sm:py-4 flex flex-col items-center justify-center text-center gap-2 min-h-[104px] sm:min-h-[112px] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_30px_-10px_rgba(137,87,245,0.42)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-x-3 top-0 h-[1.5px] bg-gradient-to-r ${
-                      isPurple
-                        ? 'from-transparent via-[#B9A4FF]/75 to-transparent'
-                        : 'from-transparent via-[#00D9FF]/85 to-transparent'
-                    }`}
-                  />
-                  <span className="absolute top-2 left-2.5 font-mono-num text-[10px] font-semibold text-[#E9BD68]/75 group-hover:text-[#FFE3A1] transition-colors">
-                    {String(section.id).padStart(2, '0')}
-                  </span>
-
-                  <Icon
-                    className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-200 group-hover:scale-110 ${
-                      isPurple
-                        ? 'text-[#C9B8FF] group-hover:text-[#F4F7FF]'
-                        : 'text-[#8BE8FF] group-hover:text-[#00D9FF]'
-                    }`}
-                    strokeWidth={1.6}
-                    aria-hidden="true"
-                  />
-
-                  <span className="text-[11px] sm:text-xs font-medium text-[#F4F7FF]/95 group-hover:text-[#F4F7FF] leading-tight line-clamp-2">
-                    {shortTitle}
-                  </span>
-
-                  <span
-                    aria-hidden="true"
-                    className="w-5 group-hover:w-8 h-[2px] rounded-full bg-gradient-to-r from-[#8957F5] to-[#00D9FF] opacity-35 group-hover:opacity-100 transition-all"
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
+        )}
 
         {/* ================= BOTTOM CREED QUOTE WITH FLANKING HAIRLINES ================= */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={ready ? { opacity: 1 } : { opacity: 0 }}
-          transition={{ duration: 0.5, delay: 0.42 }}
-          className="mt-5 sm:mt-6 flex items-center justify-center gap-4 px-2 text-center"
-        >
-          <span
-            aria-hidden="true"
-            className="hidden sm:block w-16 md:w-28 h-px bg-gradient-to-r from-transparent to-[#00D9FF]/55"
-          />
-          <p className="font-display italic text-xs sm:text-sm md:text-[15px] text-[#B8C9E2] tracking-wide">
-            «{creedText}»
-          </p>
-          <span
-            aria-hidden="true"
-            className="hidden sm:block w-16 md:w-28 h-px bg-gradient-to-l from-transparent to-[#00D9FF]/55"
-          />
-        </motion.div>
+        {design.showCreedQuote && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={ready ? { opacity: 1 } : { opacity: 0 }}
+            transition={{ duration: 0.45, delay: 0.34 }}
+            className="mt-3.5 sm:mt-4 flex items-center justify-center gap-4 sm:gap-6 px-2 text-center"
+          >
+            <span
+              aria-hidden="true"
+              className="hidden sm:block w-20 md:w-36 h-[1.5px]"
+              style={{
+                background: `linear-gradient(to right, transparent, ${design.accentPrimary || '#00D9FF'})`,
+              }}
+            />
+            <p className="font-display italic text-sm sm:text-base md:text-lg xl:text-lg font-medium text-[#FDE68A] tracking-wide drop-shadow-[0_2px_14px_rgba(233,189,104,0.38)]">
+              «{creedText}»
+            </p>
+            <span
+              aria-hidden="true"
+              className="hidden sm:block w-20 md:w-36 h-[1.5px]"
+              style={{
+                background: `linear-gradient(to left, transparent, ${design.accentSecondary || '#E9BD68'})`,
+              }}
+            />
+          </motion.div>
+        )}
       </div>
+
+      <TeacherVideoModal
+        isOpen={isVideoModalOpen}
+        onClose={() => setIsVideoModalOpen(false)}
+        videoUrl="/assets/aistudio/IMG_1107_b235ecbe.MOV"
+        customVideoBlob={curatorVideoBlob}
+        isEditMode={!!isEditMode}
+        lang={lang}
+        onSaveVideo={onSaveCuratorVideo}
+      />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -32,6 +32,7 @@ import {
   requestPersistentStorage,
   ReviewAuthorRole,
   saveCustomPhoto,
+  saveCuratorVideo,
   saveNoteRecord,
   saveProfileData,
   saveReviewRecord,
@@ -51,7 +52,13 @@ import {
   syncProfileToCloud,
   syncReviewToCloud,
 } from './lib/cloudSync';
-import { Preloader } from './components/Preloader';
+import {
+  applyDesignSettingsToDom,
+  DEFAULT_DESIGN_SETTINGS,
+  loadDesignSettings,
+  saveDesignSettings,
+  SiteDesignSettings,
+} from './lib/designSettings';
 import { CustomCursor } from './components/CustomCursor';
 import { AnimatedBackdrop } from './components/AnimatedBackdrop';
 import { AppPage, Header } from './components/Header';
@@ -64,6 +71,7 @@ import { FullPortfolioPrintModal } from './components/FullPortfolioPrintModal';
 import { Footer } from './components/Footer';
 import { EditPasswordModal } from './components/EditPasswordModal';
 import { QrCodeModal } from './components/QrCodeModal';
+import { PageDesignEditor } from './components/PageDesignEditor';
 
 const EDIT_SESSION_KEY = 'portfolio_2026_edit_unlocked';
 
@@ -112,11 +120,12 @@ function mergeById<T extends { id: string }>(localItems: T[], cloudItems: T[]): 
 }
 
 export default function App() {
-  const [preloaderDone, setPreloaderDone] = useState(false);
   const [initialRoute] = useState(parseHashRoute);
   const [page, setPage] = useState<AppPage>(initialRoute.page);
   const [activeSectionId, setActiveSectionId] = useState<number>(initialRoute.sectionId);
   const [lang, setLang] = useState<AppLang>(loadSavedLang);
+  const [designSettings, setDesignSettings] = useState<SiteDesignSettings>(loadDesignSettings);
+  const [designEditorOpen, setDesignEditorOpen] = useState(false);
 
   const [isEditMode, setIsEditMode] = useState<boolean>(() => {
     try {
@@ -128,6 +137,7 @@ export default function App() {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [fullPrintOpen, setFullPrintOpen] = useState(false);
+  const quickProfileTimerRef = useRef<number | null>(null);
 
   // Firebase Auth state for Cloud Sync
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -149,6 +159,7 @@ export default function App() {
   // Real user-managed persistent state (IndexedDB + Firestore Cloud Sync)
   const [profile, setProfile] = useState<CuratorProfileData>(DEFAULT_CURATOR_PROFILE);
   const [customPhotoBlob, setCustomPhotoBlob] = useState<Blob | null>(null);
+  const [curatorVideoBlob, setCuratorVideoBlob] = useState<Blob | null>(null);
   const [documents, setDocuments] = useState<UploadedDocumentRecord[]>([]);
   const [notes, setNotes] = useState<SectionNoteRecord[]>([]);
   const [reviews, setReviews] = useState<PortfolioReviewRecord[]>([]);
@@ -164,6 +175,27 @@ export default function App() {
   const handleChangeLang = useCallback((next: AppLang) => {
     setLang(next);
     saveLang(next);
+  }, []);
+
+  useEffect(() => {
+    applyDesignSettingsToDom(designSettings);
+    saveDesignSettings(designSettings);
+  }, [designSettings]);
+
+  const handleResetDesign = useCallback(() => {
+    setDesignSettings({ ...DEFAULT_DESIGN_SETTINGS });
+  }, []);
+
+  const handleToggleDesignEditor = useCallback(() => {
+    setDesignEditorOpen((prev) => !prev);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (quickProfileTimerRef.current) {
+        window.clearTimeout(quickProfileTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -277,6 +309,7 @@ export default function App() {
     let localReviews: PortfolioReviewRecord[] = [];
     let localProfile: CuratorProfileData = DEFAULT_CURATOR_PROFILE;
     let localPhoto: Blob | null = null;
+    let localVideo: Blob | null = null;
 
     try {
       const [docs, savedNotes, savedReviews, savedProf] = await Promise.all([
@@ -290,12 +323,14 @@ export default function App() {
       localReviews = savedReviews;
       localProfile = savedProf.profile;
       localPhoto = savedProf.customPhotoBlob;
+      localVideo = savedProf.curatorVideoBlob;
 
       setDocuments(localDocs);
       setNotes(localNotes);
       setReviews(localReviews);
       setProfile(localProfile);
       setCustomPhotoBlob(localPhoto);
+      setCuratorVideoBlob(localVideo);
     } catch {
       // Proceed to cloud fetch even if browser restricts IndexedDB
     }
@@ -379,25 +414,35 @@ export default function App() {
     return map;
   }, [countsBySection]);
 
-  const totalBytes = useMemo(
-    () => documents.reduce((acc, doc) => acc + doc.fileSize, 0),
+  const activeDocuments = useMemo(
+    () => documents.filter((d) => d.sectionId >= 1 && d.sectionId <= PORTFOLIO_SECTIONS.length),
     [documents]
   );
 
+  const activeNotes = useMemo(
+    () => notes.filter((n) => n.sectionId >= 1 && n.sectionId <= PORTFOLIO_SECTIONS.length),
+    [notes]
+  );
+
+  const totalBytes = useMemo(
+    () => activeDocuments.reduce((acc, doc) => acc + doc.fileSize, 0),
+    [activeDocuments]
+  );
+
   const totalMaterialsCount = useMemo(
-    () => documents.length + BUILTIN_MEDIA_ITEMS.length + notes.length,
-    [documents.length, notes.length]
+    () => activeDocuments.length + BUILTIN_MEDIA_ITEMS.length + activeNotes.length,
+    [activeDocuments.length, activeNotes.length]
   );
 
   const totalAwardsCount = useMemo(() => {
     const builtInAwards = BUILTIN_MEDIA_ITEMS.filter(
-      (item) => item.sectionId === 2 || item.sectionId === 4 || item.sectionId === 9
+      (item) => item.sectionId === 2 || item.sectionId === 4 || item.sectionId === 8
     ).length;
-    const uploadedAwards = documents.filter((d) =>
-      [2, 4, 9, 13].includes(d.sectionId)
+    const uploadedAwards = activeDocuments.filter((d) =>
+      [2, 4, 8].includes(d.sectionId)
     ).length;
     return builtInAwards + uploadedAwards;
-  }, [documents]);
+  }, [activeDocuments]);
 
   /* -------------------------- Cloud Auth & Bulk Sync ---------------------- */
 
@@ -581,6 +626,51 @@ export default function App() {
     [isCloudAdmin, trackSync]
   );
 
+  const handleReplaceDocument = useCallback(
+    async (docId: string, newFile: File) => {
+      const existing = documents.find((d) => d.id === docId);
+      if (!existing) return;
+      const updated: UploadedDocumentRecord = {
+        ...existing,
+        fileName: newFile.name,
+        fileType: newFile.type || 'application/octet-stream',
+        fileSize: newFile.size,
+        blob: newFile,
+        previewUrl: undefined,
+        isBuiltIn: false,
+      };
+      await handleUpdateDocument(updated);
+    },
+    [documents, handleUpdateDocument]
+  );
+
+  const handleMoveDocument = useCallback(
+    async (docId: string, targetSectionId: number) => {
+      const existing = documents.find((d) => d.id === docId);
+      if (!existing || existing.sectionId === targetSectionId) return;
+      const updated: UploadedDocumentRecord = {
+        ...existing,
+        sectionId: targetSectionId,
+      };
+      await handleUpdateDocument(updated);
+    },
+    [documents, handleUpdateDocument]
+  );
+
+  const handleDownloadDocument = useCallback((doc: UploadedDocumentRecord) => {
+    const url = doc.blob && doc.blob.size > 0 ? URL.createObjectURL(doc.blob) : doc.previewUrl;
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = doc.fileName || 'document';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (url.startsWith('blob:')) {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }, []);
+
   const handleReorderDocument = useCallback(
     async (sectionId: number, id: string, direction: 'up' | 'down') => {
       const sectionDocs = documents
@@ -726,6 +816,25 @@ export default function App() {
     [customPhotoBlob, isCloudAdmin, trackSync]
   );
 
+  const handleQuickUpdateProfile = useCallback(
+    (patch: Partial<CuratorProfileData>) => {
+      setProfile((prev) => {
+        const next = { ...prev, ...patch };
+        if (quickProfileTimerRef.current) {
+          window.clearTimeout(quickProfileTimerRef.current);
+        }
+        quickProfileTimerRef.current = window.setTimeout(() => {
+          void saveProfileData(next).catch(() => {});
+          if (isCloudAdmin) {
+            void syncProfileToCloud(next, customPhotoBlob).catch(() => {});
+          }
+        }, 350);
+        return next;
+      });
+    },
+    [customPhotoBlob, isCloudAdmin]
+  );
+
   const handleSavePhoto = useCallback(
     async (blob: Blob | null) => {
       await trackSync('Сохранение фото профиля', async () => {
@@ -737,6 +846,16 @@ export default function App() {
       });
     },
     [isCloudAdmin, profile, trackSync]
+  );
+
+  const handleSaveCuratorVideo = useCallback(
+    async (blob: Blob | null) => {
+      await trackSync('Сохранение видеовизитки', async () => {
+        await saveCuratorVideo(blob);
+        setCuratorVideoBlob(blob);
+      });
+    },
+    [trackSync]
   );
 
   const handleExportBackup = useCallback(async () => {
@@ -891,15 +1010,10 @@ export default function App() {
     };
   }, []);
 
-  const handlePreloaderComplete = useCallback(() => {
-    setPreloaderDone(true);
-  }, []);
-
   return (
     <div className="relative min-h-screen flex flex-col text-[#F4F7FF]">
-      <AnimatedBackdrop />
+      <AnimatedBackdrop design={designSettings} />
       <CustomCursor />
-      <Preloader profile={profile} onComplete={handlePreloaderComplete} />
 
       <Header
         profile={profile}
@@ -925,6 +1039,8 @@ export default function App() {
         onExitEditMode={handleExitEditMode}
         onOpenQr={handleOpenQr}
         onOpenFullPrint={handleOpenFullPrint}
+        designEditorOpen={designEditorOpen}
+        onToggleDesignEditor={handleToggleDesignEditor}
         onSignInCloud={handleSignInCloud}
         onSignOutCloud={handleSignOutCloud}
         onPublishCloud={handlePublishAllToCloud}
@@ -945,7 +1061,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <main className="relative z-10 flex-1">
+      <main className="relative z-10 flex-1 design-graded">
         <AnimatePresence mode="wait">
           {page === 'cover' && (
             <motion.div
@@ -958,15 +1074,19 @@ export default function App() {
               <HeroCover
                 profile={profile}
                 customPhotoBlob={customPhotoBlob}
-                ready={preloaderDone}
+                curatorVideoBlob={curatorVideoBlob}
+                ready={true}
                 lang={lang}
+                design={designSettings}
                 totalMaterials={totalMaterialsCount}
                 totalAwardsCount={totalAwardsCount}
                 countsBySection={totalCountsBySection}
+                isEditMode={isEditMode}
                 onGoToContents={handleGoContents}
                 onSelectSection={handleOpenSection}
                 onOpenAbout={() => handleOpenSection(1)}
                 onOpenQr={handleOpenQr}
+                onSaveCuratorVideo={handleSaveCuratorVideo}
               />
             </motion.div>
           )}
@@ -981,8 +1101,8 @@ export default function App() {
             >
               <ContentsGrid
                 countsBySection={countsBySection}
-                totalDocuments={documents.length}
-                totalNotes={notes.length}
+                totalDocuments={activeDocuments.length}
+                totalNotes={activeNotes.length}
                 totalReviews={reviews.length}
                 totalBytes={totalBytes}
                 isEditMode={isEditMode}
@@ -1072,6 +1192,9 @@ export default function App() {
                 onSavePhoto={handleSavePhoto}
                 onExportBackup={handleExportBackup}
                 onImportBackup={handleImportBackup}
+                onReplaceDocument={handleReplaceDocument}
+                onMoveDocument={handleMoveDocument}
+                onDownloadDocument={handleDownloadDocument}
               />
             </motion.div>
           )}
@@ -1080,8 +1203,8 @@ export default function App() {
 
       <Footer
         profile={profile}
-        totalDocuments={documents.length}
-        totalNotes={notes.length}
+        totalDocuments={activeDocuments.length}
+        totalNotes={activeNotes.length}
         totalReviews={reviews.length}
         isEditMode={isEditMode}
         lang={lang}
@@ -1093,6 +1216,18 @@ export default function App() {
         onRequestEditMode={handleRequestEditMode}
         onExitEditMode={handleExitEditMode}
         onOpenQr={handleOpenQr}
+        onOpenDesignEditor={() => setDesignEditorOpen(true)}
+      />
+
+      <PageDesignEditor
+        open={designEditorOpen}
+        lang={lang}
+        settings={designSettings}
+        profile={profile}
+        onChangeSettings={setDesignSettings}
+        onResetSettings={handleResetDesign}
+        onQuickUpdateProfile={handleQuickUpdateProfile}
+        onClose={() => setDesignEditorOpen(false)}
       />
 
       <EditPasswordModal

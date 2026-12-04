@@ -19,12 +19,14 @@ import {
   getFileExtensionLabel,
   isImageType,
   isPdfType,
+  isPowerPointType,
   isTextType,
   isVideoType,
   isWordType,
 } from '../lib/portfolioStorage';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { WordDocumentViewer } from './WordDocumentViewer';
+import { PowerPointViewer } from './PowerPointViewer';
 import { useFocusTrap } from '../lib/useFocusTrap';
 
 type ImageFitMode = 'contain' | 'width' | 'manual';
@@ -386,19 +388,51 @@ export function DocumentViewerModal({
 
   useFocusTrap(dialogRef, Boolean(doc));
 
+  const [resolvedBlob, setResolvedBlob] = useState<Blob | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!doc) {
+      setResolvedBlob(null);
+      return;
+    }
+    if (doc.blob && doc.blob.size > 0) {
+      setResolvedBlob(doc.blob);
+      return;
+    }
+    if (doc.previewUrl) {
+      fetch(doc.previewUrl)
+        .then((res) => res.blob())
+        .then((b) => {
+          if (!cancelled) setResolvedBlob(b);
+        })
+        .catch(() => {
+          if (!cancelled) setResolvedBlob(null);
+        });
+    } else {
+      setResolvedBlob(null);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [doc]);
+
   const objectUrl = useMemo(() => {
     if (!doc) return null;
+    if (resolvedBlob) return URL.createObjectURL(resolvedBlob);
     if (doc.previewUrl) return doc.previewUrl;
     if (doc.blob) return URL.createObjectURL(doc.blob);
     return null;
-  }, [doc]);
+  }, [doc, resolvedBlob]);
 
   useEffect(() => {
-    const isBlobUrl = Boolean(doc?.blob && !doc?.previewUrl && objectUrl);
+    const isObjectCreated = Boolean(resolvedBlob || (doc?.blob && !doc?.previewUrl));
     return () => {
-      if (isBlobUrl && objectUrl) URL.revokeObjectURL(objectUrl);
+      if (isObjectCreated && objectUrl && objectUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-  }, [doc, objectUrl]);
+  }, [objectUrl, resolvedBlob, doc]);
 
   // Lock background page scroll while modal is open
   useEffect(() => {
@@ -535,11 +569,13 @@ export function DocumentViewerModal({
             <div className="flex-1 min-h-0 bg-[var(--bg-stage)] overflow-hidden flex flex-col">
               {isImageType(doc.fileType, doc.fileName) ? (
                 <ImageStageViewer src={objectUrl} title={doc.title} />
-              ) : isPdfType(doc.fileType, doc.fileName) && doc.blob ? (
-                <PdfCanvasViewer blob={doc.blob} />
+              ) : isPdfType(doc.fileType, doc.fileName) && (resolvedBlob || doc.blob) ? (
+                <PdfCanvasViewer blob={resolvedBlob || doc.blob!} />
               ) : (isWordType(doc.fileType, doc.fileName) || isTextType(doc.fileType, doc.fileName)) &&
-                doc.blob ? (
-                <WordDocumentViewer blob={doc.blob} fileName={doc.fileName} title={doc.title} />
+                (resolvedBlob || doc.blob) ? (
+                <WordDocumentViewer blob={resolvedBlob || doc.blob!} fileName={doc.fileName} title={doc.title} />
+              ) : isPowerPointType(doc.fileType, doc.fileName) && (resolvedBlob || doc.blob) ? (
+                <PowerPointViewer blob={resolvedBlob || doc.blob!} fileName={doc.fileName} title={doc.title} />
               ) : isVideoType(doc.fileType, doc.fileName) ? (
                 <div className="w-full h-full flex items-center justify-center p-4 bg-[#031126]">
                   <video

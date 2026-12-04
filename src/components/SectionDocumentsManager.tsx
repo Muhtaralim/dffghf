@@ -5,6 +5,7 @@ import {
   ArrowUpDown,
   Calendar,
   Check,
+  Download,
   Eye,
   FolderOpen,
   FolderUp,
@@ -13,10 +14,11 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
   UploadCloud,
   X,
 } from 'lucide-react';
-import { PortfolioSectionMeta } from '../data/portfolioData';
+import { PORTFOLIO_SECTIONS, PortfolioSectionMeta } from '../data/portfolioData';
 import {
   beautifyDocumentTitle,
   extractDateFromFilename,
@@ -53,6 +55,9 @@ interface SectionDocumentsManagerProps {
     note: { id?: string; title: string; content: string }
   ) => Promise<SectionNoteRecord>;
   onDeleteNote: (id: string) => Promise<void>;
+  onReplaceDocument?: (docId: string, file: File) => Promise<void>;
+  onMoveDocument?: (docId: string, targetSectionId: number) => Promise<void>;
+  onDownloadDocument?: (doc: UploadedDocumentRecord) => void;
 }
 
 type DocTypeFilter = 'all' | 'pdf' | 'word' | 'images' | 'other';
@@ -101,9 +106,13 @@ export function SectionDocumentsManager({
   onReorderDocument,
   onSaveNote,
   onDeleteNote,
+  onReplaceDocument,
+  onMoveDocument,
+  onDownloadDocument,
 }: SectionDocumentsManagerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceInputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isFormattingBatch, setIsFormattingBatch] = useState(false);
@@ -508,6 +517,83 @@ export function SectionDocumentsManager({
     showFilterBar && hasActiveFilter && imageDocs.length === 0 && otherDocs.length === 0;
   const isEmpty = documents.length === 0 && notes.length === 0;
 
+  const renderEditActions = (doc: UploadedDocumentRecord) => {
+    if (!isEditMode) return null;
+    return (
+      <div className="px-4 pb-4 pt-2.5 border-t border-[#00D9FF]/16 flex flex-wrap items-center gap-1.5 no-print bg-[#031126]/60">
+        <input
+          type="file"
+          ref={(el) => {
+            if (el) replaceInputRefs.current.set(doc.id, el);
+          }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f && onReplaceDocument) {
+              void onReplaceDocument(doc.id, f);
+            }
+            e.target.value = '';
+          }}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => replaceInputRefs.current.get(doc.id)?.click()}
+          title="Заменить файл на компьютере"
+          className="px-2.5 py-1.5 rounded-lg bg-[#00D9FF]/15 hover:bg-[#00D9FF]/25 text-[#00D9FF] text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>Заменить</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => startEditDoc(doc)}
+          title="Редактировать название и описание"
+          className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#F4F7FF] text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+        >
+          <Pencil className="w-3.5 h-3.5 text-[#E9BD68]" />
+          <span>Правка</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (onDownloadDocument) onDownloadDocument(doc);
+          }}
+          title="Скачать оригинальный файл"
+          className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#F4F7FF] text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+        >
+          <Download className="w-3.5 h-3.5 text-[#00D9FF]" />
+          <span>Скачать</span>
+        </button>
+        <select
+          value={doc.sectionId}
+          onChange={(e) => {
+            const nextSec = Number(e.target.value);
+            if (nextSec && onMoveDocument) {
+              void onMoveDocument(doc.id, nextSec);
+            }
+          }}
+          title="Переместить в другой раздел"
+          className="px-2.5 py-1.5 rounded-lg bg-[#04142B] text-xs text-[#F4F7FF] border border-[#00D9FF]/30 focus:outline-none cursor-pointer"
+        >
+          {PORTFOLIO_SECTIONS.map((s) => (
+            <option key={s.id} value={s.id}>
+              Раздел {s.id}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => void onDeleteDocument(doc.id)}
+          title="Удалить карточку"
+          className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors ml-auto inline-flex items-center gap-1.5"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Удалить</span>
+        </button>
+      </div>
+    );
+  };
+
   const resetAllFilters = () => {
     setDocFilter('all');
     setDateFilter('all');
@@ -658,81 +744,19 @@ export function SectionDocumentsManager({
         </div>
       )}
 
-      {/* Editorial Monograph Header & Summary Strip for Uploaded Materials */}
-      {documents.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#00D9FF]/16">
-          <div>
-            <div className="text-xs font-semibold text-[#00D9FF]">
-              {lang === 'kk' ? 'Бөлім материалдары' : 'Содержание загруженных материалов'}
-            </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F4F7FF] mt-0.5 text-balance">
-              {hasBuiltInContent
-                ? lang === 'kk'
-                  ? 'Қосымша құжаттар мен фотоматериалдар'
-                  : 'Дополнительные документы и фотоматериалы'
-                : lang === 'kk'
-                ? 'Жүйеленген құжаттар мен материалдар'
-                : 'Систематизированные материалы раздела'}
-            </h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#B8C9E2]">
-              <span>
-                <strong className="font-mono-num text-[#F4F7FF]">{documents.length}</strong>{' '}
-                {lang === 'kk' ? 'материал' : 'материалов'}
-              </span>
-              {allOtherDocs.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-mono-num text-[#00D9FF]">{allOtherDocs.length}</strong>{' '}
-                    {lang === 'kk' ? 'құжат' : 'документов'}
-                  </span>
-                </>
-              )}
-              {allImageDocs.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    <strong className="font-mono-num text-[#FFE3A1]">{allImageDocs.length}</strong>{' '}
-                    {lang === 'kk' ? 'сурет пен грамота' : 'фото и грамот'}
-                  </span>
-                </>
-              )}
-              {totalSectionBytes > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono-num">{formatFileSize(totalSectionBytes)}</span>
-                </>
-              )}
-            </div>
-          </div>
 
-          {isEditMode && unformattedDocs.length > 0 && (
-            <button
-              type="button"
-              disabled={isFormattingBatch}
-              onClick={() => void handleBeautifyAllTitles()}
-              className="glass-card-gold inline-flex items-center gap-2 px-4 py-2.5 rounded-xl hover:border-[#E9BD68]/70 text-[#FFE3A1] text-xs font-bold transition-colors shrink-0 min-h-[40px] whitespace-nowrap no-print"
-            >
-              <Sparkles className="w-4 h-4 text-[#E9BD68]" aria-hidden="true" />
-              <span>
-                {isFormattingBatch
-                  ? 'Оформляем...'
-                  : `Сохранить чистые названия (${unformattedDocs.length})`}
-              </span>
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Text Notes List (Editorial Cards) */}
       {notes.length > 0 && (
         <section aria-labelledby="section-notes-heading" className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h2 id="section-notes-heading" className="text-sm font-bold text-[#F4F7FF]">
-              {lang === 'kk' ? 'Мәтіндік бөлімдер' : 'Текстовые разделы и пояснения'}
-            </h2>
-            <span className="font-mono-num text-xs text-[#B8C9E2]">{notes.length} шт.</span>
-          </div>
+          {isEditMode && (
+            <div className="flex items-baseline justify-between">
+              <h2 id="section-notes-heading" className="text-sm font-bold text-[#F4F7FF]">
+                {lang === 'kk' ? 'Мәтіндік бөлімдер' : 'Текстовые разделы и пояснения'}
+              </h2>
+              <span className="font-mono-num text-xs text-[#B8C9E2]">{notes.length} шт.</span>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {notes.map((note, idx) => (
               <article
@@ -778,215 +802,7 @@ export function SectionDocumentsManager({
         </section>
       )}
 
-      {/* Clean In-Section Filter Bar: File Type (PDF / Word / Images), Date Added & Search */}
-      {showFilterBar && (
-        <div className="p-3.5 rounded-2xl glass-card space-y-3 no-print">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* File Type Segmented Tabs */}
-            <div
-              role="group"
-              aria-label={lang === 'kk' ? 'Файл түрі бойынша сүзгі' : 'Фильтр по типу файла'}
-              className="inline-flex items-center p-1 rounded-xl bg-[#04142B]/85 border border-[#00D9FF]/18 self-start max-w-full overflow-x-auto no-scrollbar"
-            >
-              <button
-                type="button"
-                onClick={() => setDocFilter('all')}
-                aria-pressed={docFilter === 'all'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  docFilter === 'all'
-                    ? 'bg-[#3478F6] text-[#F4F7FF] shadow-[0_0_16px_-4px_rgba(0,217,255,0.45)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
-                }`}
-              >
-                {lang === 'kk' ? 'Барлығы' : 'Все'}{' '}
-                <span className="font-mono-num opacity-80 ml-1">{documents.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDocFilter('pdf')}
-                aria-pressed={docFilter === 'pdf'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  docFilter === 'pdf'
-                    ? 'bg-[#3478F6] text-[#F4F7FF] shadow-[0_0_16px_-4px_rgba(0,217,255,0.45)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
-                }`}
-              >
-                PDF <span className="font-mono-num opacity-80 ml-1">{allPdfDocs.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDocFilter('word')}
-                aria-pressed={docFilter === 'word'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  docFilter === 'word'
-                    ? 'bg-[#3478F6] text-[#F4F7FF] shadow-[0_0_16px_-4px_rgba(0,217,255,0.45)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
-                }`}
-              >
-                Word <span className="font-mono-num opacity-80 ml-1">{allWordDocs.length}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDocFilter('images')}
-                aria-pressed={docFilter === 'images'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  docFilter === 'images'
-                    ? 'bg-[#3478F6] text-[#F4F7FF] shadow-[0_0_16px_-4px_rgba(0,217,255,0.45)]'
-                    : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
-                }`}
-              >
-                {lang === 'kk' ? 'Суреттер' : 'Грамоты и фото'}{' '}
-                <span className="font-mono-num opacity-80 ml-1">{allImageDocs.length}</span>
-              </button>
-              {allMiscDocs.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setDocFilter('other')}
-                  aria-pressed={docFilter === 'other'}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                    docFilter === 'other'
-                      ? 'bg-[#3478F6] text-[#F4F7FF] shadow-[0_0_16px_-4px_rgba(0,217,255,0.45)]'
-                      : 'text-[#B8C9E2] hover:text-[#F4F7FF]'
-                  }`}
-                >
-                  {lang === 'kk' ? 'Басқа' : 'Прочие'}{' '}
-                  <span className="font-mono-num opacity-80 ml-1">{allMiscDocs.length}</span>
-                </button>
-              )}
-            </div>
 
-            {/* Search Input */}
-            <div className="relative flex-1 lg:max-w-xs">
-              <Search
-                className="w-3.5 h-3.5 text-[#00D9FF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={docSearch}
-                onChange={(e) => setDocSearch(e.target.value)}
-                placeholder={lang === 'kk' ? 'Атауы бойынша іздеу...' : 'Поиск по названию...'}
-                aria-label="Поиск файлов в этом разделе"
-                className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-[#04142B]/85 border border-[#00D9FF]/22 text-[#F4F7FF] placeholder:text-[#B8C9E2]/55 focus:outline-none focus:border-[#00D9FF]"
-              />
-              {docSearch && (
-                <button
-                  type="button"
-                  onClick={() => setDocSearch('')}
-                  aria-label="Очистить поиск"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md flex items-center justify-center text-[#B8C9E2] hover:text-[#F4F7FF]"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Date Added Filter, Sort Controls & Active Count */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[#00D9FF]/14">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#04142B]/85 border border-[#00D9FF]/22 text-xs text-[#F4F7FF]">
-                <Calendar className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
-                <span className="sr-only">
-                  {lang === 'kk' ? 'Қосылған күні бойынша сүзгі' : 'Фильтр по дате добавления'}
-                </span>
-                <select
-                  value={dateFilter}
-                  onChange={(e) => setDateFilter(e.target.value as DocDateFilter)}
-                  aria-label={
-                    lang === 'kk' ? 'Қосылған күні бойынша сүзгі' : 'Фильтр по дате добавления'
-                  }
-                  className="bg-transparent text-xs font-semibold text-[#F4F7FF] focus:outline-none pr-1 cursor-pointer"
-                >
-                  <option value="all">{lang === 'kk' ? 'Барлық уақыт' : 'За всё время'}</option>
-                  <option value="today">{lang === 'kk' ? 'Бүгін қосылған' : 'Добавлено сегодня'}</option>
-                  <option value="7d">{lang === 'kk' ? 'Соңғы 7 күн' : 'За 7 дней'}</option>
-                  <option value="30d">{lang === 'kk' ? 'Соңғы 30 күн' : 'За 30 дней'}</option>
-                </select>
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#04142B]/85 border border-[#00D9FF]/22 text-xs text-[#F4F7FF]">
-                <ArrowUpDown className="w-3.5 h-3.5 text-[#E9BD68] shrink-0" aria-hidden="true" />
-                <span className="sr-only">
-                  {lang === 'kk' ? 'Сұрыптау реті' : 'Сортировка по дате добавления'}
-                </span>
-                <select
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value as DocSortOrder)}
-                  aria-label={
-                    lang === 'kk' ? 'Сұрыптау реті' : 'Сортировка по дате добавления'
-                  }
-                  className="bg-transparent text-xs font-semibold text-[#F4F7FF] focus:outline-none pr-1 cursor-pointer"
-                >
-                  <option value="order">{lang === 'kk' ? 'Ретімен' : 'По порядку'}</option>
-                  <option value="newest">
-                    {lang === 'kk' ? 'Алдымен жаңалары' : 'Сначала новые'}
-                  </option>
-                  <option value="oldest">
-                    {lang === 'kk' ? 'Алдымен ескілері' : 'Сначала старые'}
-                  </option>
-                </select>
-              </label>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs text-[#B8C9E2]">
-              {hasActiveFilter && (
-                <>
-                  <span className="font-mono-num">
-                    {lang === 'kk' ? 'Көрсетілді:' : 'Показано:'}{' '}
-                    <strong className="text-[#F4F7FF]">{filteredAndSortedDocs.length}</strong> /{' '}
-                    {documents.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className="font-semibold text-[#00D9FF] hover:text-[#FFE3A1] hover:underline whitespace-nowrap"
-                  >
-                    {lang === 'kk' ? 'Тазарту' : 'Сбросить'}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {folderOptions.length > 1 && (
-            <div
-              role="group"
-              aria-label="Папки раздела"
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-[#E9BD68] shrink-0 mr-1" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => setFolderFilter('all')}
-                aria-pressed={folderFilter === 'all'}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border ${
-                  folderFilter === 'all'
-                    ? 'bg-[#3478F6] text-[#F4F7FF] border-[#00D9FF]/50'
-                    : 'bg-[#04142B]/70 text-[#B8C9E2] border-[#00D9FF]/16 hover:text-[#F4F7FF]'
-                }`}
-              >
-                Все папки
-              </button>
-              {folderOptions.map((folderName) => (
-                <button
-                  key={folderName}
-                  type="button"
-                  onClick={() => setFolderFilter(folderName)}
-                  aria-pressed={folderFilter === folderName}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border ${
-                    folderFilter === folderName
-                      ? 'bg-[#3478F6] text-[#F4F7FF] border-[#00D9FF]/50'
-                      : 'bg-[#04142B]/70 text-[#B8C9E2] border-[#00D9FF]/16 hover:text-[#F4F7FF]'
-                  }`}
-                >
-                  {folderName}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {noFilterMatches && (
         <div className="py-10 px-6 text-center rounded-2xl glass-card space-y-3 no-print">
@@ -1006,12 +822,14 @@ export function SectionDocumentsManager({
       {/* Uploaded Documents & Presentations — Exhibition Folio Cards with Live Mini Preview */}
       {otherDocs.length > 0 && (
         <section aria-labelledby="section-files-heading" className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h3 id="section-files-heading" className="text-sm font-bold text-[#F4F7FF]">
-              Документы, презентации и отчёты
-            </h3>
-            <span className="font-mono-num text-xs text-[#B8C9E2]">{otherDocs.length} шт.</span>
-          </div>
+          {isEditMode && (
+            <div className="flex items-baseline justify-between">
+              <h3 id="section-files-heading" className="text-sm font-bold text-[#F4F7FF]">
+                Документы, презентации и отчёты
+              </h3>
+              <span className="font-mono-num text-xs text-[#B8C9E2]">{otherDocs.length} шт.</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {otherDocs.map((doc, idx) => {
@@ -1198,6 +1016,7 @@ export function SectionDocumentsManager({
                       </>
                     )}
                   </div>
+                  {renderEditActions(doc)}
                 </article>
               );
             })}
@@ -1208,12 +1027,14 @@ export function SectionDocumentsManager({
       {/* Uploaded Images & Certificates Photo Grid (Editorial MediaCards) */}
       {imageDocs.length > 0 && (
         <section aria-labelledby="section-images-heading" className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h3 id="section-images-heading" className="text-sm font-bold text-[#F4F7FF]">
-              Изображения, грамоты и фотоматериалы
-            </h3>
-            <span className="font-mono-num text-xs text-[#B8C9E2]">{imageDocs.length} шт.</span>
-          </div>
+          {isEditMode && (
+            <div className="flex items-baseline justify-between">
+              <h3 id="section-images-heading" className="text-sm font-bold text-[#F4F7FF]">
+                Изображения, грамоты и фотоматериалы
+              </h3>
+              <span className="font-mono-num text-xs text-[#B8C9E2]">{imageDocs.length} шт.</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {imageDocs.map((doc, idx) => {
@@ -1377,6 +1198,7 @@ export function SectionDocumentsManager({
                       </>
                     )}
                   </div>
+                  {renderEditActions(doc)}
                 </article>
               );
             })}
